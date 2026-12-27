@@ -50,7 +50,7 @@ A clean Windows Markdown viewer / editor built with Electron. Minimal chrome, re
 
 ## Install
 
-Download `MDViewer-Setup-1.3.4.exe` from [Releases](https://github.com/bilibili-YZG/md-viewer/releases) and run it. Existing installs can upgrade in place (the old folder is pre-filled, no uninstall needed); settings, recents and translation config are kept.
+Download `MDViewer-Setup-1.3.5.exe` from [Releases](https://github.com/bilibili-YZG/md-viewer/releases) and run it. Existing installs can upgrade in place (the old folder is pre-filled, no uninstall needed); settings, recents and translation config are kept.
 
 - Custom install directory; optional checkboxes for default .md/.markdown app and Explorer context menu
 - Windows 10/11 may still ask you to confirm the default app once in Settings

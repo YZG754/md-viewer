@@ -409,7 +409,7 @@ for (const [id, side] of [["content", "content"], ["editor-pane", "editor"]]) {
     el.addEventListener(ev, () => { if (editing) claimLeader(side); }, { passive: true, capture: true });
   }
 }
-window.addEventListener("resize", () => { _anchors = null; });
+window.addEventListener("resize", () => { _anchors = null; if (_cm) _cm.view.requestMeasure(); });
 document.getElementById("content").addEventListener("scroll", (e) => {
   if (!currentPath) return;
   clearTimeout(scrollSaveTimer);
@@ -424,6 +424,7 @@ document.getElementById("content").addEventListener("scroll", (e) => {
 // ---------- Editor ----------
 function setEditing(on) {
   editing = on;
+  document.body.classList.toggle("editing", on);
   editorPane.hidden = !on;
   document.getElementById("split-divider").hidden = !on;
   _anchors = null;
@@ -431,7 +432,7 @@ function setEditing(on) {
   statusBar.hidden = !on;
   document.getElementById("btn-edit").innerHTML = `<span data-i18n="${on ? "preview" : "edit"}">${t(on ? "preview" : "edit")}</span>`;
   document.getElementById("btn-save").hidden = !on && !dirty;
-  if (on) { updateEditorChrome(); editorEl.focus(); }
+  if (on) { updateEditorChrome(); editorEl.focus(); if (_cm) requestAnimationFrame(() => _cm.view.requestMeasure()); }
 }
 document.getElementById("btn-edit").addEventListener("click", () => setEditing(!editing));
 
@@ -476,6 +477,7 @@ document.getElementById("btn-edit").addEventListener("click", () => setEditing(!
     divider.classList.remove("dragging");
     document.body.classList.remove("split-dragging");
     _anchors = null; // pane widths changed: heading offsets moved
+    if (_cm) _cm.view.requestMeasure();
     window.api.setViewSettings(viewSettings).catch(() => {});
   }
   window.addEventListener("pointerup", endDrag);

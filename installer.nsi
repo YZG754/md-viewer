@@ -9,7 +9,7 @@ Unicode True
   !define APP_DIR "..\release\win-unpacked"
 !endif
 !ifndef OUT_FILE
-  !define OUT_FILE "..\release\MDViewer-Setup-1.3.4.exe"
+  !define OUT_FILE "..\release\MDViewer-Setup-1.3.5.exe"
 !endif
 
 Name "MD查看器"
@@ -18,7 +18,7 @@ InstallDir "$LOCALAPPDATA\Programs\MDViewer"
 InstallDirRegKey HKCU "Software\MDViewer" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-BrandingText "MD查看器 1.3.4"
+BrandingText "MD查看器 1.3.5"
 
 Var AssocCheckbox
 Var AssocState
@@ -111,11 +111,11 @@ Section "安装" SecMain
   CreateShortcut "$SMPROGRAMS\MD查看器\MD查看器.lnk" "$INSTDIR\MDViewer.exe" "" "$INSTDIR\mdviewer.ico" 0
   CreateShortcut "$SMPROGRAMS\MD查看器\卸载 MD查看器.lnk" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\MDViewer" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayName" "MD查看器 1.3.4"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayName" "MD查看器 1.3.5"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayIcon" '"$INSTDIR\mdviewer.ico",0'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "Publisher" "YZG754"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayVersion" "1.3.4"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayVersion" "1.3.5"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "InstallLocation" "$INSTDIR"
 
   ; ProgID 与图标始终注册（不勾默认时「打开方式」列表里也要有图标）；
