@@ -10,86 +10,82 @@
   <div id="app">
     <aside id="sidebar">
       <div class="sidebar-header">
-        <span class="sidebar-title">MD 查看器</span>
+        <span class="sidebar-title" data-i18n="appName">MD 查看器</span>
         <span>
-          <button id="btn-help" title="快捷键一览 (?)">?</button>
-          <button id="btn-settings" title="查看样式设置 (Ctrl+,)">⚙</button>
-          <button id="btn-theme" title="切换主题">☀️</button>
+          <button id="btn-help" data-i18n-title="help" title="快捷键一览 (?)">?</button>
+          <button id="btn-settings" data-i18n-title="settings" title="查看样式设置 (Ctrl+,)">⚙</button>
+          <button id="btn-theme" data-i18n-title="theme" title="切换主题">☀️</button>
         </span>
       </div>
       <div class="sidebar-actions">
-        <button id="btn-open" title="打开文件 (Ctrl+O)">📂 打开</button>
-        <button id="btn-open-folder" title="打开文件夹">🗂 目录</button>
-        <button id="btn-new-window" title="新窗口 (Ctrl+Shift+N)">＋ 新窗</button>
+        <button id="btn-open" data-i18n-title="openTitle" title="打开文件 (Ctrl+O)">📂 <span data-i18n="open">打开</span></button>
+        <button id="btn-open-folder" data-i18n-title="folderTitle" title="打开文件夹">🗂 <span data-i18n="folder">目录</span></button>
+        <button id="btn-new-window" data-i18n-title="newWindowTitle" title="新窗口 (Ctrl+Shift+N)"><span data-i18n="newWindow">＋ 新窗</span></button>
       </div>
-      <div id="recent-label">最近打开</div>
+      <div id="recent-label" data-i18n="recent">最近打开</div>
       <ul id="recent-list"></ul>
-      <div id="dir-label">文件树</div>
+      <div id="dir-label" data-i18n="fileTree">文件树</div>
       <div id="file-tree"></div>
-      <div id="drop-hint">拖入 .md 文件 · Ctrl+O 打开 · Ctrl+E 编辑</div>
+      <div id="drop-hint" data-i18n="dropHint">拖入 .md 文件 · Ctrl+O 打开 · Ctrl+E 编辑</div>
     </aside>
 
     <main id="content-area">
+      <div id="tab-bar"><div id="tabs"></div><button id="btn-new-tab" data-i18n-title="newTab" title="新建标签">＋</button></div>
       <div id="content-header">
         <span id="content-title">未打开文件</span>
         <span id="content-path"></span>
         <span id="header-actions">
-          <button id="btn-new-doc" title="新建文档 (Ctrl+N)">📄 新建</button>
-          <button id="btn-edit" title="编辑 / 预览切换 (Ctrl+E)">✏️ 编辑</button>
-          <button id="btn-save" title="保存 (Ctrl+S)" hidden>💾 保存</button>
-          <button id="btn-focus" title="专注模式 (F9)">🎯</button>
+          <button id="btn-new-doc" data-i18n-title="newDocTitle" title="新建文档 (Ctrl+N)">📄 <span data-i18n="newDoc">新建</span></button>
+          <button id="btn-edit" data-i18n-title="editTitle" title="编辑 / 预览切换 (Ctrl+E)"><span data-i18n="edit">✏️ 编辑</span></button>
+          <button id="btn-save" data-i18n-title="saveTitle" title="保存 (Ctrl+S)" hidden><span data-i18n="save">💾 保存</span></button>
+          <button id="btn-translate" data-i18n-title="translate" title="翻译">🌐</button>
+          <button id="btn-focus" data-i18n-title="focus" title="专注模式 (F9)">🎯</button>
         </span>
       </div>
       <div id="edit-toolbar" hidden>
-        <button data-tool="bold" title="加粗 (Ctrl+B)"><b>B</b></button>
-        <button data-tool="italic" title="斜体 (Ctrl+I)"><i>I</i></button>
-        <button data-tool="strike" title="删除线"><s>S</s></button>
+        <button data-tool="bold" data-i18n-title="bold" title=""><b>B</b></button>
+        <button data-tool="italic" data-i18n-title="italic" title=""><i>I</i></button>
+        <button data-tool="strike" data-i18n-title="strike" title=""><s>S</s></button>
         <span class="tool-sep"></span>
-        <button data-tool="h1" title="一级标题">H1</button>
-        <button data-tool="h2" title="二级标题">H2</button>
-        <button data-tool="h3" title="三级标题">H3</button>
+        <button data-tool="h1" data-i18n-title="h1" title="">H1</button>
+        <button data-tool="h2" data-i18n-title="h2" title="">H2</button>
+        <button data-tool="h3" data-i18n-title="h3" title="">H3</button>
         <span class="tool-sep"></span>
-        <button data-tool="quote" title="引用">❝</button>
-        <button data-tool="code" title="代码块">&lt;/&gt;</button>
-        <button data-tool="link" title="链接 (Ctrl+K)">🔗</button>
-        <button data-tool="image" title="插入图片">🖼</button>
-        <button data-tool="table" title="插入表格">▦</button>
-        <button data-tool="task" title="任务列表">☑</button>
-        <button data-tool="hr" title="分割线">―</button>
+        <button data-tool="quote" data-i18n-title="quote" title="">❝</button>
+        <button data-tool="code" data-i18n-title="codeBlock" title="">&lt;/&gt;</button>
+        <button data-tool="link" data-i18n-title="link" title="">🔗</button>
+        <button data-tool="image" data-i18n-title="insertImage" title="">🖼</button>
+        <button data-tool="table" data-i18n-title="insertTable" title="">▦</button>
+        <button data-tool="task" data-i18n-title="taskList" title="">☑</button>
+        <button data-tool="hr" data-i18n-title="hr" title="">―</button>
         <span class="tool-sep"></span>
-        <button data-tool="replace" title="查找替换 (Ctrl+H)">⇄ 替换</button>
-        <button data-tool="export-html" title="导出 HTML">HTML</button>
-        <button data-tool="export-pdf" title="导出 PDF">PDF</button>
+        <button data-tool="replace" data-i18n-title="replace" title=""><span data-i18n="replace">⇄ 替换</span></button>
+        <button data-tool="export-html" data-i18n-title="exportHtml" title="">HTML</button>
+        <button data-tool="export-pdf" data-i18n-title="exportPdf" title="">PDF</button>
       </div>
       <div id="replace-bar" hidden>
-        <input id="replace-find" type="text" placeholder="查找">
-        <input id="replace-with" type="text" placeholder="替换为">
-        <button id="replace-one">替换</button>
-        <button id="replace-all">全部替换</button>
+        <input id="replace-find" type="text" data-i18n-ph="findPh" placeholder="查找">
+        <input id="replace-with" type="text" data-i18n-ph="replacePh" placeholder="替换为">
+        <button id="replace-one" data-i18n="replaceOne">替换</button>
+        <button id="replace-all" data-i18n="replaceAll">全部替换</button>
         <span id="replace-count"></span>
         <button id="replace-close">✕</button>
       </div>
       <div id="search-bar" hidden>
-        <input id="search-input" type="text" placeholder="在本文中查找…">
+        <input id="search-input" type="text" data-i18n-ph="searchPh" placeholder="在本文中查找…">
         <span id="search-count"></span>
-        <button id="search-prev" title="上一个 (Shift+Enter)">↑</button>
-        <button id="search-next" title="下一个 (Enter)">↓</button>
-        <button id="search-close" title="关闭 (Esc)">✕</button>
+        <button id="search-prev" data-i18n-title="prev" title="上一个 (Shift+Enter)">↑</button>
+        <button id="search-next" data-i18n-title="next" title="下一个 (Enter)">↓</button>
+        <button id="search-close" data-i18n-title="close" title="关闭 (Esc)">✕</button>
       </div>
       <div id="notice-bar" hidden></div>
       <div id="work-area">
-        <div id="editor-pane" hidden>
-          <div id="editor-gutter"></div>
-          <div id="editor-wrap">
-            <div id="editor-line-stripe"></div>
-            <textarea id="editor" spellcheck="false" placeholder="在这里写 Markdown…"></textarea>
-          </div>
-        </div>
+        <div id="editor-pane" hidden><div id="editor-cm"></div></div>
         <div id="content">
           <div id="placeholder">
-            <div class="placeholder-icon">📄</div>
-            <p>拖入或选择一个 Markdown 文件开始查看</p>
-            <p class="hint">支持 .md / .markdown，点左侧「打开」或按 Ctrl+O；Ctrl+N 新建文档</p>
+            <img class="placeholder-icon" src="assets/icon.png" alt="">
+            <p data-i18n="placeholder">拖入或选择一个 Markdown 文件开始查看</p>
+            <p class="hint" data-i18n="placeholderHint">支持 .md / .markdown，点左侧「打开」或按 Ctrl+O；Ctrl+N 新建文档</p>
           </div>
         </div>
       </div>
@@ -101,41 +97,95 @@
     </main>
 
     <aside id="toc-panel">
-      <div class="sidebar-header"><span class="sidebar-title">目录</span></div>
+      <div class="sidebar-header"><span class="sidebar-title" data-i18n="toc">目录</span></div>
       <nav id="toc"></nav>
     </aside>
   </div>
 
   <div id="settings-panel" hidden>
-    <div class="panel-head"><span>查看样式</span><button id="settings-close">✕</button></div>
-    <label>主题
+    <div class="panel-head"><span data-i18n="viewStyle">查看样式</span><button id="settings-close">✕</button></div>
+    <label><span data-i18n="preset">主题</span>
       <select id="set-preset">
-        <option value="dark">暗夜</option>
-        <option value="light">浅色</option>
-        <option value="sepia">护眼</option>
+        <option value="dark" data-i18n="dark">暗夜</option>
+        <option value="light" data-i18n="light">浅色</option>
+        <option value="sepia" data-i18n="sepia">护眼</option>
       </select>
     </label>
-    <label>字体
+    <label><span data-i18n="font">字体</span>
       <select id="set-font">
-        <option value="system">系统默认</option>
-        <option value="yahei">微软雅黑</option>
-        <option value="songti">宋体</option>
-        <option value="kaiti">楷体</option>
-        <option value="mono">等宽</option>
+        <option value="system" data-i18n="fontSystem">系统默认</option>
+        <option value="yahei" data-i18n="fontYahei">微软雅黑</option>
+        <option value="songti" data-i18n="fontSongti">宋体</option>
+        <option value="kaiti" data-i18n="fontKaiti">楷体</option>
+        <option value="mono" data-i18n="fontMono">等宽</option>
       </select>
     </label>
-    <label>字号 <span id="set-fontsize-val"></span>
+    <label><span data-i18n="fontSize">字号</span> <span id="set-fontsize-val"></span>
       <input id="set-fontsize" type="range" min="13" max="22" step="0.5">
     </label>
-    <label>行高 <span id="set-lineheight-val"></span>
+    <label><span data-i18n="lineHeight">行高</span> <span id="set-lineheight-val"></span>
       <input id="set-lineheight" type="range" min="1.4" max="2.2" step="0.05">
     </label>
-    <label>正文宽度 <span id="set-width-val"></span>
+    <label><span data-i18n="contentWidth">正文宽度</span> <span id="set-width-val"></span>
       <input id="set-width" type="range" min="620" max="1120" step="20">
     </label>
-    <button id="settings-reset">恢复默认</button>
+    <label><span data-i18n="language">语言</span>
+      <select id="set-lang">
+        <option value="auto" data-i18n="langAuto">跟随系统</option>
+        <option value="zh-CN">简体中文</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    <hr>
+    <div class="panel-sub" data-i18n="translateSettings">翻译服务</div>
+    <label><span data-i18n="trProvider">服务类型</span>
+      <select id="tr-provider">
+        <option value="" data-i18n="trNone">未配置</option>
+        <option value="openai" data-i18n="trOpenAI">大模型 API（OpenAI 兼容）</option>
+        <option value="deepl">DeepL</option>
+        <option value="baidu" data-i18n="trBaidu">百度翻译</option>
+        <option value="youdao" data-i18n="trYoudao">有道翻译</option>
+        <option value="google">Google Cloud Translation</option>
+      </select>
+    </label>
+    <div id="tr-fields-openai" class="tr-fields" hidden>
+      <label><span data-i18n="trBaseUrl">接口地址</span><input id="tr-openai-url" type="text" placeholder="https://api.deepseek.com/v1"></label>
+      <label>API Key<input id="tr-openai-key" type="password" autocomplete="off"></label>
+      <label><span data-i18n="trModel">模型名</span><input id="tr-openai-model" type="text" placeholder="deepseek-chat"></label>
+    </div>
+    <div id="tr-fields-deepl" class="tr-fields" hidden>
+      <label>DeepL API Key<input id="tr-deepl-key" type="password" autocomplete="off"></label>
+      <label><span data-i18n="trDeeplPlan">版本</span>
+        <select id="tr-deepl-plan"><option value="auto" data-i18n="trAuto">自动判断</option><option value="free" data-i18n="trFree">免费版</option><option value="pro" data-i18n="trPro">付费版</option></select>
+      </label>
+    </div>
+    <div id="tr-fields-baidu" class="tr-fields" hidden>
+      <label>AppID<input id="tr-baidu-id" type="text" autocomplete="off"></label>
+      <label><span data-i18n="trSecret">密钥</span><input id="tr-baidu-secret" type="password" autocomplete="off"></label>
+    </div>
+    <div id="tr-fields-youdao" class="tr-fields" hidden>
+      <label><span data-i18n="trAppId">应用ID</span><input id="tr-youdao-id" type="text" autocomplete="off"></label>
+      <label><span data-i18n="trAppSecret">应用密钥</span><input id="tr-youdao-secret" type="password" autocomplete="off"></label>
+    </div>
+    <div id="tr-fields-google" class="tr-fields" hidden>
+      <label>Google API Key<input id="tr-google-key" type="password" autocomplete="off"></label>
+    </div>
+    <label><span data-i18n="trTarget">目标语言</span>
+      <select id="tr-target">
+        <option value="zh" data-i18n="langZh">中文</option><option value="en">English</option>
+        <option value="ja" data-i18n="langJa">日语</option><option value="ko" data-i18n="langKo">韩语</option>
+        <option value="fr" data-i18n="langFr">法语</option><option value="de" data-i18n="langDe">德语</option>
+        <option value="es" data-i18n="langEs">西班牙语</option><option value="ru" data-i18n="langRu">俄语</option>
+      </select>
+    </label>
+    <div class="tr-note" data-i18n="trKeyNote">Key 只保存在本机配置里，不会上传到仓库。</div>
+    <button id="settings-reset" data-i18n="resetDefaults">恢复默认</button>
   </div>
 
+  <div id="img-viewer" hidden>
+    <div id="img-viewer-bar"><button id="img-zoom-out">−</button><span id="img-zoom-val">100%</span><button id="img-zoom-in">＋</button><button id="img-viewer-close">✕</button></div>
+    <img id="img-viewer-img" alt="">
+  </div>
   <div id="modal-mask" hidden>
     <div id="modal-box">
       <div id="modal-title"></div>
@@ -149,7 +199,10 @@
   <script src="vendor/highlight.min.js"></script>
   <script src="vendor/katex.min.js"></script>
   <script src="vendor/mermaid.min.js"></script>
+  <script src="i18n.js"></script>
+  <script src="vendor/codemirror.bundle.js"></script>
   <script src="renderer.js"></script>
   <script src="app-extra.js"></script>
+  <script src="translate.js"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@ const fsp = require("fs/promises");
 const path = require("path");
 
 // ---------- Settings store (userData, survives packaging) ----------
-let settings = { theme: "dark", recent: [], view: null, windowBounds: null, lastFile: null, scrollPositions: {} };
+let settings = { theme: "dark", recent: [], view: null, windowBounds: null, lastFile: null, scrollPositions: {}, lang: "auto", translate: null };
 let settingsFile = null;
 
 function settingsPath() {
@@ -22,6 +22,8 @@ function loadSettings() {
       if (raw.windowBounds && typeof raw.windowBounds === "object") settings.windowBounds = raw.windowBounds;
       if (typeof raw.lastFile === "string") settings.lastFile = raw.lastFile;
       if (raw.scrollPositions && typeof raw.scrollPositions === "object") settings.scrollPositions = raw.scrollPositions;
+      if (typeof raw.lang === "string") settings.lang = raw.lang;
+      if (raw.translate && typeof raw.translate === "object") settings.translate = raw.translate;
     }
   } catch { /* first run: defaults (dark theme) */ }
   return settings;
@@ -58,6 +60,7 @@ function createWindow(mdPath) {
     minWidth: 800,
     minHeight: 500,
     title: "MD 查看器",
+    icon: path.join(__dirname, "assets", "icon.png"),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -110,6 +113,25 @@ function createWindow(mdPath) {
   return win;
 }
 
+
+const MENU_I18N = {
+  "zh-CN": { file: "文件", open: "打开文件…", newDoc: "新建文档", newWindow: "新窗口", save: "保存", saveAs: "另存为…",
+    exportHtml: "导出 HTML…", exportPdf: "导出 PDF…", quit: "退出", edit: "编辑", copy: "复制", selectAll: "全选",
+    find: "查找…", view: "视图", reload: "重新加载", devTools: "开发者工具", resetZoom: "实际大小", zoomIn: "放大", zoomOut: "缩小",
+    openTitle: "打开 Markdown 文件", allFiles: "所有文件", saveAsTitle: "另存为", untitled: "未命名.md",
+    openFolder: "打开文件夹", pickImage: "选择图片", images: "图片", exportHtmlTitle: "导出 HTML", exportPdfTitle: "导出 PDF" },
+  en: { file: "File", open: "Open File…", newDoc: "New Document", newWindow: "New Window", save: "Save", saveAs: "Save As…",
+    exportHtml: "Export HTML…", exportPdf: "Export PDF…", quit: "Quit", edit: "Edit", copy: "Copy", selectAll: "Select All",
+    find: "Find…", view: "View", reload: "Reload", devTools: "Developer Tools", resetZoom: "Actual Size", zoomIn: "Zoom In", zoomOut: "Zoom Out",
+    openTitle: "Open Markdown File", allFiles: "All Files", saveAsTitle: "Save As", untitled: "Untitled.md",
+    openFolder: "Open Folder", pickImage: "Choose Image", images: "Images", exportHtmlTitle: "Export HTML", exportPdfTitle: "Export PDF" },
+};
+function resolvedLang() {
+  if (settings.lang === "en" || settings.lang === "zh-CN") return settings.lang;
+  try { return app.getLocale().toLowerCase().startsWith("zh") ? "zh-CN" : "en"; } catch { return "zh-CN"; }
+}
+function L(key) { return MENU_I18N[resolvedLang()][key] || key; }
+
 function buildMenu() {
   const sendToFocused = (action) => {
     const win = BrowserWindow.getFocusedWindow() || [...windows][0];
@@ -118,38 +140,38 @@ function buildMenu() {
   };
   const template = [
     {
-      label: "文件",
+      label: L("file"),
       submenu: [
-        { label: "打开文件…", accelerator: "CmdOrCtrl+O", click: () => sendToFocused("open-file-dialog") },
-        { label: "新建文档", accelerator: "CmdOrCtrl+N", click: () => sendToFocused("new-doc") },
-        { label: "新窗口", accelerator: "CmdOrCtrl+Shift+N", click: () => createWindow(null) },
+        { label: L("open"), accelerator: "CmdOrCtrl+O", click: () => sendToFocused("open-file-dialog") },
+        { label: L("newDoc"), accelerator: "CmdOrCtrl+N", click: () => sendToFocused("new-doc") },
+        { label: L("newWindow"), accelerator: "CmdOrCtrl+Shift+N", click: () => createWindow(null) },
         { type: "separator" },
-        { label: "保存", accelerator: "CmdOrCtrl+S", click: () => sendToFocused("save") },
-        { label: "另存为…", accelerator: "CmdOrCtrl+Shift+S", click: () => sendToFocused("save-as") },
-        { label: "导出 HTML…", click: () => sendToFocused("export-html") },
-        { label: "导出 PDF…", click: () => sendToFocused("export-pdf") },
+        { label: L("save"), accelerator: "CmdOrCtrl+S", click: () => sendToFocused("save") },
+        { label: L("saveAs"), accelerator: "CmdOrCtrl+Shift+S", click: () => sendToFocused("save-as") },
+        { label: L("exportHtml"), click: () => sendToFocused("export-html") },
+        { label: L("exportPdf"), click: () => sendToFocused("export-pdf") },
         { type: "separator" },
-        { role: "quit", label: "退出" },
+        { role: "quit", label: L("quit") },
       ],
     },
     {
-      label: "编辑",
+      label: L("edit"),
       submenu: [
-        { role: "copy", label: "复制" },
-        { role: "selectAll", label: "全选" },
+        { role: "copy", label: L("copy") },
+        { role: "selectAll", label: L("selectAll") },
         { type: "separator" },
-        { label: "查找…", accelerator: "CmdOrCtrl+F", click: () => sendToFocused("find") },
+        { label: L("find"), accelerator: "CmdOrCtrl+F", click: () => sendToFocused("find") },
       ],
     },
     {
-      label: "视图",
+      label: L("view"),
       submenu: [
-        { role: "reload", label: "重新加载" },
-        { role: "toggleDevTools", label: "开发者工具" },
+        { role: "reload", label: L("reload") },
+        { role: "toggleDevTools", label: L("devTools") },
         { type: "separator" },
-        { role: "resetZoom", label: "实际大小" },
-        { role: "zoomIn", label: "放大" },
-        { role: "zoomOut", label: "缩小" },
+        { role: "resetZoom", label: L("resetZoom") },
+        { role: "zoomIn", label: L("zoomIn") },
+        { role: "zoomOut", label: L("zoomOut") },
       ],
     },
   ];
@@ -157,33 +179,42 @@ function buildMenu() {
 }
 
 // ---------- File watching (auto-refresh, per window) ----------
-function stopWatch(id) {
-  const entry = watchers.get(id);
-  if (!entry) return;
-  clearTimeout(entry.timer);
-  try { entry.watcher.close(); } catch { /* already closed */ }
-  watchers.delete(id);
+function stopWatch(id, filePath) {
+  const map = watchers.get(id);
+  if (!map) return;
+  const paths = filePath ? [filePath] : [...map.keys()];
+  for (const p of paths) {
+    const entry = map.get(p);
+    if (!entry) continue;
+    clearTimeout(entry.timer);
+    try { entry.watcher.close(); } catch { /* already closed */ }
+    map.delete(p);
+  }
+  if (!map.size) watchers.delete(id);
 }
 
 function startWatch(sender, filePath) {
-  stopWatch(sender.id);
+  stopWatch(sender.id, filePath);
   let watcher;
   try {
     watcher = fs.watch(filePath, () => {
-      const entry = watchers.get(sender.id);
+      const map = watchers.get(sender.id);
+      const entry = map && map.get(filePath);
       if (!entry) return;
       clearTimeout(entry.timer);
       entry.timer = setTimeout(() => {
         if (!sender.isDestroyed()) sender.send("file-changed", filePath);
         // Editors that save via rename kill the watch; re-arm it.
-        if (watchers.get(sender.id) === entry) startWatch(sender, filePath);
+        const m2 = watchers.get(sender.id);
+        if (m2 && m2.get(filePath) === entry) startWatch(sender, filePath);
       }, 250);
     });
     watcher.on("error", () => {});
   } catch {
     return;
   }
-  watchers.set(sender.id, { watcher, filePath, timer: null });
+  if (!watchers.has(sender.id)) watchers.set(sender.id, new Map());
+  watchers.get(sender.id).set(filePath, { watcher, filePath, timer: null });
 }
 
 // ---------- IPC ----------
@@ -237,11 +268,11 @@ ipcMain.handle("read-dir", async (_e, dirPath) => {
 ipcMain.handle("open-dialog", async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const result = await dialog.showOpenDialog(win, {
-    title: "打开 Markdown 文件",
+    title: L("openTitle"),
     properties: ["openFile"],
     filters: [
       { name: "Markdown", extensions: ["md", "markdown", "txt"] },
-      { name: "所有文件", extensions: ["*"] },
+      { name: L("allFiles"), extensions: ["*"] },
     ],
   });
   return result.canceled || !result.filePaths.length ? null : result.filePaths[0];
@@ -249,7 +280,7 @@ ipcMain.handle("open-dialog", async (event) => {
 
 ipcMain.handle("new-window", async () => { createWindow(null); });
 
-ipcMain.handle("get-settings", async () => JSON.parse(JSON.stringify(settings)));
+ipcMain.handle("get-settings", async () => ({ ...JSON.parse(JSON.stringify(settings)), resolvedLang: resolvedLang() }));
 
 ipcMain.handle("set-theme", async (_e, theme) => {
   if (theme === "dark" || theme === "light") {
@@ -270,7 +301,27 @@ ipcMain.handle("add-recent", async (_e, filePath) => {
 
 ipcMain.handle("watch-file", async (event, filePath) => {
   if (filePath) startWatch(event.sender, filePath);
-  else stopWatch(event.sender.id);
+});
+ipcMain.handle("unwatch-file", async (event, filePath) => stopWatch(event.sender.id, filePath));
+ipcMain.handle("set-lang", async (_e, lang) => {
+  settings.lang = ["auto", "zh-CN", "en"].includes(lang) ? lang : "auto";
+  saveSettings();
+  buildMenu();
+  return resolvedLang();
+});
+ipcMain.handle("set-translate-settings", async (_e, cfg) => {
+  settings.translate = cfg && typeof cfg === "object" ? cfg : null;
+  saveSettings();
+  return true;
+});
+const { translateText } = require("./translate-core");
+ipcMain.handle("translate", async (_e, text, target) => {
+  try {
+    const out = await translateText(settings.translate || {}, String(text || ""), target || "en");
+    return { ok: true, text: out };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
 });
 
 ipcMain.handle("open-external", async (_e, url) => {
@@ -296,21 +347,21 @@ ipcMain.handle("save-file", async (_e, filePath, content) => {
 ipcMain.handle("save-dialog", async (event, defaultName) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const r = await dialog.showSaveDialog(win, {
-    title: "另存为", defaultPath: defaultName || "未命名.md",
-    filters: [{ name: "Markdown", extensions: ["md", "markdown"] }, { name: "所有文件", extensions: ["*"] }],
+    title: L("saveAsTitle"), defaultPath: defaultName || L("untitled"),
+    filters: [{ name: "Markdown", extensions: ["md", "markdown"] }, { name: L("allFiles"), extensions: ["*"] }],
   });
   return r.canceled ? null : r.filePath;
 });
 ipcMain.handle("open-folder-dialog", async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
-  const r = await dialog.showOpenDialog(win, { title: "打开文件夹", properties: ["openDirectory"] });
+  const r = await dialog.showOpenDialog(win, { title: L("openFolder"), properties: ["openDirectory"] });
   return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
 });
 ipcMain.handle("pick-image", async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const r = await dialog.showOpenDialog(win, {
-    title: "选择图片", properties: ["openFile"],
-    filters: [{ name: "图片", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"] }],
+    title: L("pickImage"), properties: ["openFile"],
+    filters: [{ name: L("images"), extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"] }],
   });
   return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
 });
@@ -336,7 +387,7 @@ ipcMain.handle("force-close", async (event) => {
 ipcMain.handle("export-html", async (event, html, defaultName) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const r = await dialog.showSaveDialog(win, {
-    title: "导出 HTML", defaultPath: defaultName || "export.html",
+    title: L("exportHtmlTitle"), defaultPath: defaultName || "export.html",
     filters: [{ name: "HTML", extensions: ["html"] }],
   });
   if (r.canceled) return null;
@@ -346,7 +397,7 @@ ipcMain.handle("export-html", async (event, html, defaultName) => {
 ipcMain.handle("export-pdf", async (event, defaultName) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const r = await dialog.showSaveDialog(win, {
-    title: "导出 PDF", defaultPath: defaultName || "export.pdf",
+    title: L("exportPdfTitle"), defaultPath: defaultName || "export.pdf",
     filters: [{ name: "PDF", extensions: ["pdf"] }],
   });
   if (r.canceled) return null;

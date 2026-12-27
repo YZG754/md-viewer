@@ -600,3 +600,51 @@ body.focus-mode #sidebar, body.focus-mode #toc-panel { display:none; }
   #sidebar,#toc-panel,#content-header,#edit-toolbar,#search-bar,#replace-bar,#status-bar,#editor-pane { display:none !important; }
   #app { grid-template-columns:1fr; } #content { overflow:visible; }
 }
+
+/* ---------- v1.3: tabs, code wrap, image viewer, bilingual, polish ---------- */
+#tab-bar { display:flex; align-items:center; gap:4px; padding:4px 8px 0; background:var(--bg-sidebar); }
+#tabs { display:flex; gap:4px; overflow-x:auto; flex:1; scrollbar-width:thin; }
+.tab { display:flex; align-items:center; gap:6px; padding:5px 8px 5px 12px; border-radius:8px 8px 0 0;
+  background:transparent; color:var(--text-muted); cursor:pointer; font-size:12.5px; white-space:nowrap; max-width:200px; }
+.tab.active { background:var(--bg-content); color:var(--text); }
+.tab-label { overflow:hidden; text-overflow:ellipsis; }
+.tab-close { border:none; background:none; color:inherit; cursor:pointer; padding:0 2px; font-size:11px; opacity:.6; }
+.tab-close:hover { opacity:1; }
+#btn-new-tab { border:none; background:none; color:var(--text-muted); cursor:pointer; font-size:15px; padding:2px 8px; }
+#editor-cm { height:100%; }
+#editor-pane { display:flex; }
+#editor-pane[hidden] { display:none; }
+.code-wrap { margin:1em 0; border-radius:10px; overflow:hidden; border:1px solid var(--border, rgba(128,128,128,.25)); }
+.code-head { display:flex; justify-content:space-between; align-items:center; padding:4px 12px;
+  background:var(--bg-sidebar); font-size:11.5px; color:var(--text-muted); }
+.code-head .code-copy { position:static; }
+.code-body { display:flex; }
+.code-gutter { padding:14px 8px 14px 12px; text-align:right; font-family:Consolas,monospace; font-size:13px;
+  line-height:1.6; color:var(--text-muted); opacity:.55; user-select:none; white-space:pre; background:var(--bg-code); }
+.code-body pre { flex:1; margin:0 !important; border-radius:0 !important; }
+#md-viewer-content table { border-collapse:separate; border-spacing:0; }
+#md-viewer-content thead th { position:sticky; top:0; background:var(--bg-sidebar); z-index:1; }
+#md-viewer-content tbody tr:nth-child(even) { background:rgba(128,160,150,.08); }
+#md-viewer-content img { border-radius:10px; box-shadow:0 4px 18px rgba(0,0,0,.18); cursor:zoom-in; }
+::selection { background:rgba(110,200,170,.35); }
+* { scrollbar-width:thin; scrollbar-color:rgba(140,160,155,.45) transparent; }
+*::-webkit-scrollbar { width:8px; height:8px; }
+*::-webkit-scrollbar-thumb { background:rgba(140,160,155,.4); border-radius:4px; }
+#toc a.active { color:var(--accent, #3aa37e); font-weight:600; border-left:3px solid var(--accent, #3aa37e); padding-left:9px; }
+#placeholder { text-align:center; padding:12vh 20px; color:var(--text-muted); }
+#placeholder .placeholder-icon { width:96px; height:96px; border-radius:22px; box-shadow:0 8px 28px rgba(0,0,0,.2); }
+#img-viewer { position:fixed; inset:0; background:rgba(10,12,16,.92); z-index:200; display:flex;
+  align-items:center; justify-content:center; overflow:hidden; }
+#img-viewer[hidden] { display:none; }
+#img-viewer-img { max-width:92vw; max-height:88vh; cursor:grab; user-select:none; -webkit-user-drag:none; }
+#img-viewer-bar { position:absolute; top:14px; right:16px; display:flex; gap:8px; align-items:center; color:#eee; z-index:1; }
+#img-viewer-bar button { background:rgba(255,255,255,.12); color:#eee; border:none; border-radius:8px;
+  width:34px; height:34px; font-size:16px; cursor:pointer; }
+.bilingual-row { display:grid; grid-template-columns:1fr 1fr; gap:24px; border-bottom:1px dashed rgba(128,128,128,.25); padding:6px 0; }
+.tr-fields label, #settings-panel label { display:block; margin:8px 0; }
+.tr-fields input { width:100%; box-sizing:border-box; margin-top:3px; padding:5px 8px; border-radius:6px;
+  border:1px solid rgba(128,128,128,.35); background:var(--bg-content); color:var(--text); }
+.tr-note { font-size:11.5px; color:var(--text-muted); margin:6px 0; }
+.panel-sub { font-weight:600; margin-top:6px; }
+.tr-result { white-space:pre-wrap; max-height:50vh; overflow:auto; line-height:1.7; }
+#settings-panel { max-height:88vh; overflow-y:auto; }

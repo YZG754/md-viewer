@@ -1,8 +1,36 @@
 // ---------- v1.2: editor, settings, export, focus, mermaid/katex ----------
 const editorPane = document.getElementById("editor-pane");
-const editorEl = document.getElementById("editor");
-const gutterEl = document.getElementById("editor-gutter");
-const stripeEl = document.getElementById("editor-line-stripe");
+// CodeMirror 6 editor behind a textarea-like adapter so existing tools keep working.
+const _edHandlers = { input: [], paste: [], drop: [], scroll: [] };
+let _cm = null;
+function _cmInit() {
+  if (_cm) return _cm;
+  _cm = window.CMEditor.create(document.getElementById("editor-cm"), {
+    doc: "",
+    theme: (typeof viewSettings !== "undefined" && viewSettings.preset) || "dark",
+    onChange: () => _edHandlers.input.forEach((f) => f()),
+    onCursor: () => { if (typeof updateEditorChrome === "function") updateEditorChrome(); },
+    onScroll: () => _edHandlers.scroll.forEach((f) => f()),
+    onPaste: (e) => { _edHandlers.paste.forEach((f) => f(e)); return e.defaultPrevented; },
+    onDrop: (e) => { _edHandlers.drop.forEach((f) => f(e)); return e.defaultPrevented; },
+  });
+  return _cm;
+}
+const editorEl = {
+  get value() { return _cmInit().getValue(); },
+  set value(v) { _cmInit().setValue(v); },
+  get selectionStart() { return _cmInit().getSelection().start; },
+  get selectionEnd() { return _cmInit().getSelection().end; },
+  setRangeText(text, start, end) { _cmInit().replaceRange(text, start, end); },
+  setSelectionRange(a, b) { _cmInit().setSelection(a, b); },
+  focus() { _cmInit().focus(); },
+  get scrollTop() { return _cmInit().scrollDOM.scrollTop; },
+  set scrollTop(v) { _cmInit().scrollDOM.scrollTop = v; },
+  get scrollHeight() { return _cmInit().scrollDOM.scrollHeight; },
+  get clientHeight() { return _cmInit().scrollDOM.clientHeight; },
+  addEventListener(ev, fn) { if (_edHandlers[ev]) _edHandlers[ev].push(fn); },
+  dispatchEvent() { _edHandlers.input.forEach((f) => f()); return true; },
+};
 const editToolbar = document.getElementById("edit-toolbar");
 const statusBar = document.getElementById("status-bar");
 let editing = false;
@@ -31,6 +59,7 @@ function applyViewSettings(persist = true) {
   root.style.setProperty("--reader-width", viewSettings.width + "px");
   root.style.setProperty("--reader-font", FONT_STACKS[viewSettings.font] || FONT_STACKS.system);
   document.getElementById("btn-theme").textContent = viewSettings.preset === "dark" ? "☀️" : "🌙";
+  if (_cm) _cm.setTheme(viewSettings.preset);
   document.getElementById("set-preset").value = viewSettings.preset;
   document.getElementById("set-font").value = viewSettings.font;
   document.getElementById("set-fontsize").value = viewSettings.fontSize;
@@ -95,16 +124,16 @@ function showModal(title, bodyHtml, actions) {
 }
 
 const SHORTCUTS = [
-  ["Ctrl+O", "打开文件"], ["Ctrl+N", "新建文档"], ["Ctrl+Shift+N", "新窗口"],
-  ["Ctrl+S", "保存"], ["Ctrl+Shift+S", "另存为"], ["Ctrl+E", "编辑 / 预览切换"],
-  ["Ctrl+F", "页内查找"], ["Ctrl+H", "查找替换（编辑时）"],
-  ["Ctrl+B / Ctrl+I", "加粗 / 斜体（编辑时）"], ["Ctrl+K", "插入链接（编辑时）"],
-  ["Tab / Shift+Tab", "缩进 / 反缩进（编辑时）"],
-  ["Ctrl+,", "查看样式设置"], ["F9", "专注模式"], ["?", "快捷键一览"], ["Esc", "关闭查找 / 面板"],
+  ["Ctrl+O", "scOpen"], ["Ctrl+N", "scNew"], ["Ctrl+Shift+N", "scNewWindow"],
+  ["Ctrl+S", "scSave"], ["Ctrl+Shift+S", "scSaveAs"], ["Ctrl+E", "scEdit"],
+  ["Ctrl+F", "scFind"], ["Ctrl+H", "scReplace"],
+  ["Ctrl+B / Ctrl+I", "scBoldItalic"], ["Ctrl+K", "scLink"],
+  ["Tab / Shift+Tab", "scTab"], ["Ctrl+W", "scCloseTab"], ["Ctrl+Tab", "scSwitchTab"],
+  ["Ctrl+,", "scSettings"], ["F9", "scFocus"], ["?", "scHelp"], ["Esc", "scEsc"],
 ];
 function showHelp() {
-  const rows = SHORTCUTS.map(([k, d]) => `<tr><td>${k}</td><td>${d}</td></tr>`).join("");
-  showModal("快捷键一览", `<table>${rows}</table>`, [{ label: "知道了", value: true, primary: true }]);
+  const rows = SHORTCUTS.map(([k, d]) => `<tr><td>${k}</td><td>${t(d)}</td></tr>`).join("");
+  showModal(t("shortcuts"), `<table>${rows}</table>`, [{ label: t("gotIt"), value: true, primary: true }]);
 }
 document.getElementById("btn-help").addEventListener("click", showHelp);
 
@@ -113,19 +142,20 @@ function setDirty(value) {
   dirty = value;
   window.__mdDirty = value;
   window.api.setDirty(value).catch(() => {});
-  document.getElementById("status-dirty").textContent = value ? "● 未保存" : "";
+  document.getElementById("status-dirty").textContent = value ? t("unsaved") : "";
   const titleEl = document.getElementById("content-title");
   const base = titleEl.textContent.replace(/^● /, "");
   titleEl.textContent = (value ? "● " : "") + base;
   document.getElementById("btn-save").hidden = !editing && !value;
+  if (window.__tabSync) window.__tabSync();
 }
 
 async function confirmDiscardIfDirty() {
   if (!dirty) return true;
-  const choice = await showModal("有未保存的修改", "当前文档还没保存，怎么办？", [
-    { label: "保存", value: "save", primary: true },
-    { label: "不保存", value: "discard" },
-    { label: "取消", value: "cancel" },
+  const choice = await showModal(t("dirtyTitle"), t("dirtyBody"), [
+    { label: t("saveBtn"), value: "save", primary: true },
+    { label: t("discard"), value: "discard" },
+    { label: t("cancel"), value: "cancel" },
   ]);
   if (choice === "cancel") return false;
   if (choice === "save") return saveCurrent();
@@ -135,13 +165,12 @@ async function confirmDiscardIfDirty() {
 }
 
 window.api.onConfirmClose(async () => {
-  if (await confirmDiscardIfDirty()) window.api.forceClose();
+  if (await confirmCloseAllTabs()) window.api.forceClose();
 });
 
 // ---------- Open file wrapper: dirty guard, editor sync, scroll restore, draft ----------
 const _openFile = openFile;
 openFile = async function (filePath) {
-  if (filePath !== currentPath && !(await confirmDiscardIfDirty())) return;
   await _openFile(filePath);
   if (!currentPath) return;
   try {
@@ -154,10 +183,9 @@ openFile = async function (filePath) {
   // Draft recovery
   const draft = await window.api.draftLoad(currentPath).catch(() => null);
   if (draft && draft.content && draft.content !== savedContent) {
-    const restore = await showModal("发现未保存草稿",
-      `这份文件有一份 ${new Date(draft.time).toLocaleString()} 的未保存草稿，恢复吗？`, [
-        { label: "恢复草稿", value: true, primary: true },
-        { label: "丢弃", value: false },
+    const restore = await showModal(t("draftTitle"), t("draftBody", { time: new Date(draft.time).toLocaleString() }), [
+        { label: t("restoreDraft"), value: true, primary: true },
+        { label: t("dropDraft"), value: false },
       ]);
     if (restore) {
       editorEl.value = draft.content;
@@ -184,7 +212,7 @@ async function markMissingRecent() {
     const p = li.title;
     if (p && exists[p] === false) {
       li.classList.add("recent-missing");
-      li.title = p + "（文件不存在，点击移除）";
+      li.title = p + t("missingFile");
       li.onclick = async (e) => {
         e.stopPropagation();
         const kept = list.filter((x) => x !== p);
@@ -220,7 +248,7 @@ function setEditing(on) {
   editorPane.hidden = !on;
   editToolbar.hidden = !on;
   statusBar.hidden = !on;
-  document.getElementById("btn-edit").textContent = on ? "👁 预览" : "✏️ 编辑";
+  document.getElementById("btn-edit").innerHTML = `<span data-i18n="${on ? "preview" : "edit"}">${t(on ? "preview" : "edit")}</span>`;
   document.getElementById("btn-save").hidden = !on && !dirty;
   if (on) { updateEditorChrome(); editorEl.focus(); }
 }
@@ -228,23 +256,17 @@ document.getElementById("btn-edit").addEventListener("click", () => setEditing(!
 document.getElementById("btn-save").addEventListener("click", () => saveCurrent());
 
 function updateEditorChrome() {
-  const lines = editorEl.value.split("\n").length;
+  const value = editorEl.value;
+  const lines = value.split("\n").length;
   const pos = editorEl.selectionStart || 0;
-  const before = editorEl.value.slice(0, pos);
+  const before = value.slice(0, pos);
   const line = before.split("\n").length;
   const col = pos - before.lastIndexOf("\n");
-  let gutter = "";
-  for (let i = 1; i <= lines; i++) gutter += `<div class="${i === line ? "cur" : ""}">${i}</div>`;
-  gutterEl.innerHTML = gutter;
-  gutterEl.scrollTop = editorEl.scrollTop;
-  const lineHeight = 13.5 * 1.65;
-  stripeEl.style.top = (20 + (line - 1) * lineHeight - editorEl.scrollTop) + "px";
-  stripeEl.style.height = lineHeight + "px";
-  const chars = editorEl.value.replace(/\s/g, "").length;
-  document.getElementById("status-pos").textContent = `行 ${line}，列 ${col}`;
-  document.getElementById("status-count").textContent = `${lines} 行 · ${chars} 字`;
+  const chars = value.replace(/\s/g, "").length;
+  document.getElementById("status-pos").textContent = t("statusPos", { line, col });
+  document.getElementById("status-count").textContent = t("statusCount", { lines, chars });
 }
-function syncGutter() { gutterEl.scrollTop = editorEl.scrollTop; updateEditorChrome(); }
+function syncGutter() { updateEditorChrome(); }
 
 function schedulePreview() {
   clearTimeout(previewTimer);
@@ -276,68 +298,15 @@ editorEl.addEventListener("scroll", () => {
   c.scrollTop = ratio * (c.scrollHeight - c.clientHeight);
   syncingScroll = false;
 });
-["keyup", "click", "select"].forEach((ev) => editorEl.addEventListener(ev, updateEditorChrome));
 
-// Tab indent, auto-pair brackets/quotes, formatting shortcuts
-const PAIRS = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
-editorEl.addEventListener("keydown", (e) => {
-  const start = editorEl.selectionStart, end = editorEl.selectionEnd;
-  const value = editorEl.value;
-  const replaceSelection = (text, selStart, selEnd) => {
-    editorEl.setRangeText(text, start, end, "end");
-    if (selStart !== undefined) editorEl.setSelectionRange(selStart, selEnd);
-    editorEl.dispatchEvent(new Event("input"));
-  };
-  if (e.key === "Tab") {
-    e.preventDefault();
-    if (e.shiftKey) {
-      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-      const seg = value.slice(lineStart, end);
-      const out = seg.replace(/^ {1,2}/gm, "");
-      editorEl.setRangeText(out, lineStart, end, "end");
-      editorEl.dispatchEvent(new Event("input"));
-    } else if (start !== end && value.slice(start, end).includes("\n")) {
-      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-      const seg = value.slice(lineStart, end);
-      editorEl.setRangeText(seg.replace(/^/gm, "  "), lineStart, end, "end");
-      editorEl.dispatchEvent(new Event("input"));
-    } else {
-      replaceSelection("  ");
-    }
-    return;
-  }
-  if (PAIRS[e.key] && !e.ctrlKey && !e.metaKey) {
-    const selected = value.slice(start, end);
-    if (selected) {
-      e.preventDefault();
-      replaceSelection(e.key + selected + PAIRS[e.key], start + 1, end + 1);
-      return;
-    }
-    if (e.key === '"' || e.key === "'" || e.key === "`") {
-      if (value[start] === e.key) { e.preventDefault(); editorEl.setSelectionRange(start + 1, start + 1); return; }
-    }
-    e.preventDefault();
-    replaceSelection(e.key + PAIRS[e.key], start + 1, start + 1);
-    return;
-  }
-  if ((e.key === ")" || e.key === "]" || e.key === "}") && value[start] === e.key && start === end) {
-    e.preventDefault();
-    editorEl.setSelectionRange(start + 1, start + 1);
-    return;
-  }
-  if (e.key === "Backspace" && start === end && start > 0 &&
-      PAIRS[value[start - 1]] === value[start]) {
-    e.preventDefault();
-    editorEl.setRangeText("", start - 1, start + 1, "end");
-    editorEl.dispatchEvent(new Event("input"));
-  }
-});
+
+// Tab indent / bracket auto-pair / matching: CodeMirror basicSetup.
 
 // Paste / drop images into editor -> assets/ + relative path
 async function insertImageBlob(blob, name) {
   if (!currentPath) {
-    await showModal("先保存文档", "图片要存到文档同目录的 assets/ 里，请先保存文档。", [
-      { label: "知道了", value: true, primary: true }]);
+    await showModal(t("saveFirstTitle"), t("saveFirstBody"), [
+      { label: t("gotIt"), value: true, primary: true }]);
     return;
   }
   const buf = await blob.arrayBuffer();
@@ -373,7 +342,7 @@ function insertAtCursor(text) {
 }
 function wrapSelection(before, after) {
   const start = editorEl.selectionStart, end = editorEl.selectionEnd;
-  const selected = editorEl.value.slice(start, end) || "文字";
+  const selected = editorEl.value.slice(start, end) || t("textSample");
   editorEl.setRangeText(before + selected + after, start, end, "end");
   editorEl.setSelectionRange(start + before.length, start + before.length + selected.length);
   editorEl.focus();
@@ -400,20 +369,20 @@ const TOOLS = {
   task: () => prefixLines("- [ ] "),
   code: () => {
     const selected = editorEl.value.slice(editorEl.selectionStart, editorEl.selectionEnd);
-    insertAtCursor("\n```\n" + (selected || "代码") + "\n```\n");
+    insertAtCursor("\n```\n" + (selected || t("codeSample")) + "\n```\n");
   },
   link: () => wrapSelection("[", "](https://)"),
   hr: () => insertAtCursor("\n\n---\n\n"),
   table: async () => {
-    const choice = await showModal("插入表格", "选择行列：", [
-      { label: "3 列 × 3 行", value: [3, 3], primary: true },
-      { label: "2 列 × 3 行", value: [2, 3] },
-      { label: "4 列 × 4 行", value: [4, 4] },
-      { label: "取消", value: null },
+    const choice = await showModal(t("tableTitle"), t("tablePick"), [
+      { label: t("table33"), value: [3, 3], primary: true },
+      { label: t("table23"), value: [2, 3] },
+      { label: t("table44"), value: [4, 4] },
+      { label: t("cancel"), value: null },
     ]);
     if (!choice) return;
     const [cols, rows] = choice;
-    const head = "| " + Array.from({ length: cols }, (_, i) => `列${i + 1}`).join(" | ") + " |";
+    const head = "| " + Array.from({ length: cols }, (_, i) => t("colN", { n: i + 1 })).join(" | ") + " |";
     const sep = "|" + " --- |".repeat(cols);
     const body = Array.from({ length: rows }, () => "|" + "  |".repeat(cols)).join("\n");
     insertAtCursor(`\n${head}\n${sep}\n${body}\n`);
@@ -450,7 +419,7 @@ function showReplace() {
 function updateReplaceCount() {
   const q = document.getElementById("replace-find").value;
   const n = q ? editorEl.value.split(q).length - 1 : 0;
-  document.getElementById("replace-count").textContent = q ? `${n} 处` : "";
+  document.getElementById("replace-count").textContent = q ? t("matches", { n }) : "";
 }
 document.getElementById("replace-find").addEventListener("input", updateReplaceCount);
 document.getElementById("replace-close").addEventListener("click", () => { replaceBar.hidden = true; });
@@ -473,7 +442,7 @@ document.getElementById("replace-all").addEventListener("click", () => {
   const count = editorEl.value.split(q).length - 1;
   editorEl.value = editorEl.value.split(q).join(r);
   editorEl.dispatchEvent(new Event("input"));
-  document.getElementById("replace-count").textContent = `已替换 ${count} 处`;
+  document.getElementById("replace-count").textContent = t("replacedN", { n: count });
 });
 
 // ---------- Save / new doc / export ----------
@@ -489,7 +458,7 @@ async function saveCurrent() {
   return true;
 }
 async function saveAs() {
-  const picked = await window.api.saveDialog(currentPath ? baseName(currentPath) : "未命名.md").catch(() => null);
+  const picked = await window.api.saveDialog(currentPath ? baseName(currentPath) : t("untitledFile")).catch(() => null);
   if (!picked) return false;
   lastSavedAt = Date.now(); window.__mdLastSavedAt = lastSavedAt;
   await window.api.saveFile(picked, editorEl.value);
@@ -498,7 +467,7 @@ async function saveAs() {
   setDirty(false);
   document.getElementById("content-title").textContent = baseName(picked);
   document.getElementById("content-path").textContent = picked;
-  document.title = `${baseName(picked)} - MD 查看器`;
+  document.title = `${baseName(picked)} - ${t("appName")}`;
   await window.api.addRecent(picked).catch(() => {});
   await window.api.draftClear(picked).catch(() => {});
   window.api.watchFile(picked).catch(() => {});
@@ -511,17 +480,17 @@ async function newDoc() {
   if (!(await confirmDiscardIfDirty())) return;
   currentPath = null;
   savedContent = "";
-  editorEl.value = "# 未命名\n\n";
-  document.getElementById("content-title").textContent = "未命名.md";
-  document.getElementById("content-path").textContent = "（未保存，Ctrl+S 保存）";
-  document.title = "未命名.md - MD 查看器";
+  editorEl.value = t("untitledSeed");
+  document.getElementById("content-title").textContent = t("untitledFile");
+  document.getElementById("content-path").textContent = t("untitledPath");
+  document.title = `${t("untitledFile")} - ${t("appName")}`;
   window.api.watchFile(null).catch(() => {});
   setEditing(true);
   setDirty(true);
   schedulePreview();
   updateEditorChrome();
 }
-document.getElementById("btn-new-doc").addEventListener("click", newDoc);
+document.getElementById("btn-new-doc").addEventListener("click", () => newDoc());
 
 async function exportHtml() {
   const content = document.getElementById("md-viewer-content");
@@ -535,12 +504,12 @@ async function exportHtml() {
     `<title>${name}</title><style>${css}\nbody{overflow:auto}#content{overflow:visible}</style></head>` +
     `<body><div id="content"><div id="md-viewer-content">${content.innerHTML}</div></div></body></html>`;
   const saved = await window.api.exportHtml(html, name).catch(() => null);
-  if (saved) showNotice(`已导出 HTML：${saved}`);
+  if (saved) showNotice(t("exportedHtml", { path: saved }));
 }
 async function exportPdf() {
   const name = (currentPath ? baseName(currentPath).replace(/\.(md|markdown|txt)$/i, "") : "export") + ".pdf";
   const saved = await window.api.exportPdf(name).catch(() => null);
-  if (saved) showNotice(`已导出 PDF：${saved}`);
+  if (saved) showNotice(t("exportedPdf", { path: saved }));
 }
 function showNotice(text, actions = []) {
   const bar = document.getElementById("notice-bar");
@@ -567,10 +536,10 @@ window.api.onFileChanged(async (filePath) => {
   if (!currentPath || filePath !== currentPath) return;
   if (Date.now() - lastSavedAt < 1500) return; // our own save
   if (dirty) {
-    showNotice("文件在外部被修改，你有未保存的编辑。", [
-      { label: "重新加载（丢弃编辑）", fn: async () => { setDirty(false); await _openFile(currentPath);
+    showNotice(t("externalChanged"), [
+      { label: t("reloadDiscard"), fn: async () => { setDirty(false); await _openFile(currentPath);
           const r = await window.api.readFile(currentPath); savedContent = r.content; editorEl.value = r.content; } },
-      { label: "保留我的编辑", fn: () => {} },
+      { label: t("keepMine"), fn: () => {} },
     ]);
   }
 });
@@ -586,7 +555,7 @@ refreshDirTree = async function (dirPath) {
   const container = document.getElementById("file-tree");
   container.innerHTML = "";
   if (!dirPath) {
-    container.innerHTML = '<div class="tree-hint">打开一个文件或文件夹后，这里显示目录</div>';
+    container.innerHTML = `<div class="tree-hint">${t("treeHintAny")}</div>`;
     return;
   }
   await renderTreeLevel(container, dirPath, 0, true);
@@ -607,9 +576,9 @@ async function renderTreeLevel(container, dirPath, depth, isRoot) {
     container.appendChild(div);
     return div;
   };
-  if (isRoot && parent) addItem("..（上级目录）", "⬆️", () => refreshDirTree(parent), "dir");
+  if (isRoot && parent) addItem(t("parentDir"), "⬆️", () => refreshDirTree(parent), "dir");
   if (isRoot && !entries.length) {
-    container.insertAdjacentHTML("beforeend", '<div class="tree-hint">此目录没有 .md 文件</div>');
+    container.insertAdjacentHTML("beforeend", `<div class="tree-hint">${t("noMdHere")}</div>`);
   }
   for (const e of entries) {
     if (e.isDir) {
@@ -688,7 +657,7 @@ renderMarkdown = async function (raw, filePath) {
           el.innerHTML = svg;
         } catch {
           el.className = "mermaid-box";
-          el.textContent = "Mermaid 图表渲染失败，请检查语法。";
+          el.textContent = t("mermaidFail");
         }
       }
     } catch { /* leave slots */ }
@@ -698,12 +667,12 @@ renderMarkdown = async function (raw, filePath) {
     if (pre.querySelector(".code-copy")) return;
     const btn = document.createElement("button");
     btn.className = "code-copy";
-    btn.textContent = "复制";
+    btn.textContent = t("copy");
     btn.addEventListener("click", async () => {
       const code = pre.querySelector("code");
       try { await navigator.clipboard.writeText(code ? code.textContent : pre.textContent); } catch { /* ignore */ }
-      btn.textContent = "已复制";
-      setTimeout(() => { btn.textContent = "复制"; }, 1200);
+      btn.textContent = t("copied");
+      setTimeout(() => { btn.textContent = t("copy"); }, 1200);
     });
     pre.appendChild(btn);
   });
@@ -713,11 +682,11 @@ renderMarkdown = async function (raw, filePath) {
     const a = document.createElement("a");
     a.className = "heading-anchor";
     a.textContent = "#";
-    a.title = "复制标题链接";
+    a.title = t("copyHeadingLink");
     a.addEventListener("click", async (e) => {
       e.preventDefault();
       try { await navigator.clipboard.writeText("#" + h.id); } catch { /* ignore */ }
-      showNotice("已复制标题链接 #" + h.id);
+      showNotice(t("headingLinkCopied", { id: h.id }));
     });
     h.appendChild(a);
   });
@@ -765,4 +734,268 @@ window.api.onMenuAction((action) => {
   }
   applyViewSettings(false);
   markMissingRecent();
+})();
+
+// ---------- v1.3: tabs ----------
+const tabs = [];
+let activeTabId = null;
+let tabSeq = 0;
+function activeTab() { return tabs.find((x) => x.id === activeTabId) || null; }
+function snapshotActiveTab() {
+  const tab = activeTab();
+  if (!tab) return;
+  tab.path = currentPath;
+  tab.content = editorEl.value;
+  tab.savedContent = savedContent;
+  tab.dirty = dirty;
+  tab.editing = editing;
+  tab.scroll = document.getElementById("content").scrollTop;
+  tab.title = currentPath ? baseName(currentPath) : t("untitledFile");
+}
+function aggregateDirty() {
+  const any = tabs.some((x) => x.id === activeTabId ? dirty : x.dirty);
+  window.__mdDirty = any;
+  window.api.setDirty(any).catch(() => {});
+}
+window.__tabSync = () => { snapshotActiveTab(); renderTabs(); aggregateDirty(); };
+function renderTabs() {
+  const bar = document.getElementById("tabs");
+  bar.innerHTML = "";
+  tabs.forEach((tab) => {
+    const el = document.createElement("div");
+    el.className = "tab" + (tab.id === activeTabId ? " active" : "");
+    el.title = tab.path || tab.title;
+    const label = document.createElement("span");
+    label.className = "tab-label";
+    label.textContent = ((tab.id === activeTabId ? dirty : tab.dirty) ? "● " : "") + (tab.path ? baseName(tab.path) : tab.title);
+    const close = document.createElement("button");
+    close.className = "tab-close";
+    close.textContent = "✕";
+    close.title = t("closeTab");
+    close.addEventListener("click", (e) => { e.stopPropagation(); closeTab(tab.id); });
+    el.appendChild(label);
+    el.appendChild(close);
+    el.addEventListener("click", () => switchTab(tab.id));
+    el.addEventListener("auxclick", (e) => { if (e.button === 1) { e.preventDefault(); closeTab(tab.id); } });
+    bar.appendChild(el);
+  });
+}
+async function loadTab(tab) {
+  activeTabId = tab.id;
+  currentPath = tab.path;
+  savedContent = tab.savedContent;
+  editorEl.value = tab.content;
+  document.getElementById("content-title").textContent = tab.path ? baseName(tab.path) : tab.title;
+  document.getElementById("content-path").textContent = tab.path || t("untitledPath");
+  document.title = `${tab.path ? baseName(tab.path) : tab.title} - ${t("appName")}`;
+  setEditing(tab.editing);
+  dirty = tab.dirty;
+  window.__mdDirty = dirty;
+  document.getElementById("status-dirty").textContent = dirty ? t("unsaved") : "";
+  if (tab.path || tab.content) {
+    await renderMarkdown(tab.content, tab.path);
+    document.getElementById("content").scrollTop = tab.scroll || 0;
+  }
+  updateEditorChrome();
+  renderTabs();
+  aggregateDirty();
+  refreshRecent();
+  if (tab.path) refreshDirTree(dirName(tab.path));
+}
+async function switchTab(id) {
+  if (id === activeTabId) return;
+  snapshotActiveTab();
+  const tab = tabs.find((x) => x.id === id);
+  if (tab) await loadTab(tab);
+}
+async function closeTab(id) {
+  const tab = tabs.find((x) => x.id === id);
+  if (!tab) return;
+  if (id !== activeTabId) await switchTab(id);
+  if (!(await confirmDiscardIfDirty())) return;
+  const idx = tabs.findIndex((x) => x.id === id);
+  const [removed] = tabs.splice(idx, 1);
+  if (removed.path && !tabs.some((x) => x.path === removed.path)) {
+    window.api.unwatchFile(removed.path).catch(() => {});
+  }
+  if (!tabs.length) {
+    activeTabId = null;
+    currentPath = null;
+    savedContent = "";
+    editorEl.value = "";
+    setEditing(false);
+    dirty = false;
+    document.getElementById("content").innerHTML =
+      `<div id="placeholder"><img class="placeholder-icon" src="assets/icon.png" alt="">` +
+      `<p>${t("placeholder")}</p><p class="hint">${t("placeholderHint")}</p></div>`;
+    document.getElementById("content-title").textContent = t("noFile");
+    document.getElementById("content-path").textContent = "";
+    document.getElementById("toc").innerHTML = "";
+    renderTabs();
+    aggregateDirty();
+    return;
+  }
+  await loadTab(tabs[Math.min(idx, tabs.length - 1)]);
+}
+async function confirmCloseAllTabs() {
+  snapshotActiveTab();
+  for (const tab of [...tabs]) {
+    if (tab.dirty) {
+      await switchTab(tab.id);
+      if (!(await confirmDiscardIfDirty())) return false;
+      snapshotActiveTab();
+    }
+  }
+  return true;
+}
+const _openFileTabs = openFile;
+openFile = async function (filePath) {
+  if (!filePath) return;
+  const existing = tabs.find((x) => x.path === filePath);
+  if (existing) { await switchTab(existing.id); return; }
+  snapshotActiveTab();
+  const tab = { id: ++tabSeq, path: filePath, content: "", savedContent: "", dirty: false, editing: false, scroll: 0, title: baseName(filePath) };
+  tabs.push(tab);
+  activeTabId = tab.id;
+  dirty = false;
+  await _openFileTabs(filePath);
+  if (!currentPath) { // open failed: drop the tab
+    tabs.splice(tabs.indexOf(tab), 1);
+    if (tabs.length) await loadTab(tabs[tabs.length - 1]); else { activeTabId = null; renderTabs(); }
+    return;
+  }
+  snapshotActiveTab();
+  renderTabs();
+  aggregateDirty();
+};
+const _newDocTabs = newDoc;
+newDoc = async function () {
+  snapshotActiveTab();
+  const tab = { id: ++tabSeq, path: null, content: "", savedContent: "", dirty: false, editing: true, scroll: 0, title: t("untitledFile") };
+  tabs.push(tab);
+  activeTabId = tab.id;
+  dirty = false;
+  await _newDocTabs();
+  snapshotActiveTab();
+  renderTabs();
+  aggregateDirty();
+};
+const _saveAsTabs = saveAs;
+saveAs = async function () {
+  const r = await _saveAsTabs();
+  if (r) { snapshotActiveTab(); renderTabs(); }
+  return r;
+};
+document.getElementById("btn-new-tab").addEventListener("click", () => newDoc());
+document.addEventListener("keydown", (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key === "Tab") {
+    e.preventDefault();
+    if (tabs.length < 2) return;
+    const idx = tabs.findIndex((x) => x.id === activeTabId);
+    const next = tabs[(idx + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length];
+    switchTab(next.id);
+  } else if (mod && e.key.toLowerCase() === "w") {
+    e.preventDefault();
+    if (activeTabId !== null) closeTab(activeTabId);
+  }
+});
+// Inactive tab files changed on disk: refresh silently if not dirty.
+window.api.onFileChanged(async (filePath) => {
+  const tab = tabs.find((x) => x.path === filePath && x.id !== activeTabId);
+  if (!tab || tab.dirty) return;
+  try {
+    const r = await window.api.readFile(filePath);
+    tab.content = r.content;
+    tab.savedContent = r.content;
+  } catch { /* ignore */ }
+});
+
+// ---------- v1.3: code block line numbers + language label ----------
+const _renderV13 = renderMarkdown;
+renderMarkdown = async function (raw, filePath) {
+  await _renderV13(raw, filePath);
+  const root = document.getElementById("md-viewer-content");
+  if (!root) return;
+  root.querySelectorAll("pre").forEach((pre) => {
+    if (pre.parentElement.classList.contains("code-wrap")) return;
+    const code = pre.querySelector("code");
+    const langClass = code ? [...code.classList].find((c) => c.startsWith("language-")) : null;
+    const wrap = document.createElement("div");
+    wrap.className = "code-wrap";
+    const head = document.createElement("div");
+    head.className = "code-head";
+    const lang = document.createElement("span");
+    lang.className = "code-lang";
+    lang.textContent = langClass ? langClass.slice("language-".length) : "text";
+    head.appendChild(lang);
+    const copyBtn = pre.querySelector(".code-copy");
+    if (copyBtn) head.appendChild(copyBtn);
+    const body = document.createElement("div");
+    body.className = "code-body";
+    const gutter = document.createElement("div");
+    gutter.className = "code-gutter";
+    const lineCount = (code ? code.textContent : pre.textContent).replace(/\n$/, "").split("\n").length;
+    gutter.textContent = Array.from({ length: lineCount }, (_, i) => i + 1).join("\n");
+    pre.parentNode.insertBefore(wrap, pre);
+    body.appendChild(gutter);
+    body.appendChild(pre);
+    wrap.appendChild(head);
+    wrap.appendChild(body);
+  });
+};
+
+// ---------- v1.3: image click to zoom ----------
+(function () {
+  const viewer = document.getElementById("img-viewer");
+  const img = document.getElementById("img-viewer-img");
+  const val = document.getElementById("img-zoom-val");
+  let scale = 1, tx = 0, ty = 0, dragging = null;
+  function apply() {
+    img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    val.textContent = Math.round(scale * 100) + "%";
+  }
+  function open(src) { img.src = src; scale = 1; tx = 0; ty = 0; apply(); viewer.hidden = false; }
+  function close() { viewer.hidden = true; img.removeAttribute("src"); }
+  document.getElementById("content").addEventListener("click", (e) => {
+    const target = e.target.closest("#md-viewer-content img");
+    if (target && target.src) { e.preventDefault(); open(target.src); }
+  });
+  document.getElementById("img-viewer-close").addEventListener("click", close);
+  document.getElementById("img-zoom-in").addEventListener("click", () => { scale = Math.min(8, scale * 1.25); apply(); });
+  document.getElementById("img-zoom-out").addEventListener("click", () => { scale = Math.max(0.1, scale / 1.25); apply(); });
+  viewer.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    scale = Math.min(8, Math.max(0.1, scale * (e.deltaY < 0 ? 1.1 : 0.9)));
+    apply();
+  }, { passive: false });
+  img.addEventListener("pointerdown", (e) => { dragging = { x: e.clientX - tx, y: e.clientY - ty }; img.setPointerCapture(e.pointerId); });
+  img.addEventListener("pointermove", (e) => { if (dragging) { tx = e.clientX - dragging.x; ty = e.clientY - dragging.y; apply(); } });
+  img.addEventListener("pointerup", () => { dragging = null; });
+  viewer.addEventListener("click", (e) => { if (e.target === viewer) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !viewer.hidden) close(); });
+})();
+
+// ---------- v1.3: language init + switching ----------
+window.__onLangChange = () => {
+  renderTabs();
+  refreshRecent();
+  if (currentTreeRoot) refreshDirTree(currentTreeRoot);
+  setEditing(editing);
+  updateEditorChrome();
+  const tab = activeTab();
+  if (tab && !tab.path) document.getElementById("content-path").textContent = t("untitledPath");
+  if (!tabs.length) document.getElementById("content-title").textContent = t("noFile");
+};
+document.getElementById("set-lang").addEventListener("change", async (e) => {
+  const pref = e.target.value;
+  window.__langPref = pref;
+  const resolved = await window.api.setLang(pref).catch(() => null);
+  setLang(resolved || (pref === "auto" ? (navigator.language.startsWith("zh") ? "zh-CN" : "en") : pref));
+});
+(async () => {
+  const settings = await window.api.getSettings().catch(() => null);
+  window.__langPref = (settings && settings.lang) || "auto";
+  const resolved = settings && settings.resolvedLang;
+  setLang(resolved || (navigator.language.startsWith("zh") ? "zh-CN" : "en"));
 })();

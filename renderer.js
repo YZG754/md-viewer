@@ -121,7 +121,7 @@ function buildToc(contentEl) {
     tocEl.appendChild(a);
   });
   if (!headings.length) {
-    tocEl.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:12px;">无标题</div>';
+    tocEl.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:12px;">${t("noHeadings")}</div>';
     return;
   }
   tocObserver = new IntersectionObserver(
@@ -143,14 +143,14 @@ async function openFile(filePath) {
   try {
     result = await window.api.readFile(filePath);
   } catch {
-    document.getElementById("content-title").textContent = "打开失败";
+    document.getElementById("content-title").textContent = t("openFailed");
     document.getElementById("content-path").textContent = filePath;
     return;
   }
   currentPath = result.path;
   document.getElementById("content-title").textContent = result.name || baseName(filePath);
   document.getElementById("content-path").textContent = result.path;
-  document.title = `${result.name} - MD 查看器`;
+  document.title = `${result.name} - ${t("appName")}`;
 
   await window.api.addRecent(result.path).catch(() => {});
   refreshRecent();
@@ -183,7 +183,7 @@ async function refreshRecent() {
   ul.innerHTML = "";
   if (!list.length) {
     const li = document.createElement("li");
-    li.textContent = "（暂无）";
+    li.textContent = t("none");
     li.style.cursor = "default";
     ul.appendChild(li);
     return;
@@ -203,7 +203,7 @@ async function refreshDirTree(dirPath) {
   const container = document.getElementById("file-tree");
   container.innerHTML = "";
   if (!dirPath) {
-    container.innerHTML = '<div class="tree-hint">打开一个文件后，这里显示它所在目录</div>';
+    container.innerHTML = `<div class="tree-hint">${t("treeHintFile")}</div>`;
     return;
   }
   const { parent, entries } = await window.api.readDir(dirPath).catch(
@@ -224,9 +224,9 @@ async function refreshDirTree(dirPath) {
     container.appendChild(div);
     return div;
   };
-  if (parent) addItem("..（上级目录）", "⬆️", () => refreshDirTree(parent), "dir");
+  if (parent) addItem(t("parentDir"), "⬆️", () => refreshDirTree(parent), "dir");
   if (!entries.length) {
-    container.insertAdjacentHTML("beforeend", '<div class="tree-hint">此目录没有 .md 文件</div>');
+    container.insertAdjacentHTML("beforeend", `<div class="tree-hint">${t("noMdHere")}</div>`);
   }
   entries.forEach((e) => {
     if (e.isDir) {

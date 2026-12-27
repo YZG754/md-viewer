@@ -1,6 +1,8 @@
 # MD 查看器
 
-一个简洁的 Windows Markdown 查看 / 编辑工具，基于 Electron。外壳做减法、正文做加法：界面克制，阅读排版下功夫，编辑顺手。全部离线可用，不联网、不收集数据。
+<img src="build/icon.png" width="96" alt="MD 查看器图标">
+
+一个简洁的 Windows Markdown 查看 / 编辑工具，基于 Electron。外壳做减法、正文做加法：界面克制，阅读排版下功夫，编辑顺手。阅读与编辑全部离线可用；只有你主动使用翻译时才会联网请求你自己配置的翻译服务。
 
 ![阅读界面](docs/preview.png)
 
@@ -10,7 +12,9 @@
 
 ### 查看
 - 打开 `.md` / `.markdown` / `.txt`：按钮、Ctrl+O、拖入窗口、双击文件、资源管理器右键均可
-- 多窗口：Ctrl+Shift+N 新窗口；双击第二个文件开新窗，不顶掉当前
+- 多标签页：窗口内多开文件（中键关闭、Ctrl+W 关标签、Ctrl+Tab 切换、未保存 ● 标记），与多窗口并存（Ctrl+Shift+N 新窗口；双击第二个文件开新窗）
+- 中英双语界面：设置里切换，默认跟随系统语言
+- 图片点击放大：滚轮缩放、拖动、Esc 关闭
 - 左侧最近打开（失效文件自动标灰）+ 文件树（打开文件夹、展开子目录、返回上级）
 - 右侧目录 TOC，滚动高亮；标题重复自动去重
 - 暗夜（默认）/ 浅色 / 护眼三套主题，选择会记住，重开生效
@@ -22,13 +26,14 @@
 
 ### 渲染
 - GFM：表格、任务列表、删除线等
-- 代码高亮（highlight.js）+ 代码块一键复制；标题锚点悬停可复制链接
+- 代码高亮（highlight.js）+ 代码块行号、语言标签与一键复制；标题锚点悬停可复制链接
+- 表格斑马纹与表头吸顶、图片圆角轻阴影
 - Mermaid 图表、KaTeX 数学公式（`$...$` / `$$...$$`），本地库离线渲染
 - 相对路径图片正常显示；外链用系统浏览器打开，不会把窗口带走
 - HTML 清洗（DOMPurify），打开陌生 md 不怕脚本注入
 
 ### 编辑
-- Ctrl+E 进入分屏编辑：左侧源码、右侧实时预览，滚动同步
+- Ctrl+E 进入分屏编辑：CodeMirror 6 内核，Markdown 语法高亮、括号匹配，右侧实时预览、滚动同步
 - 行号、当前行高亮、等宽字体、状态栏（行列 / 行数 / 字数）
 - Tab 缩进 / Shift+Tab 反缩进；括号引号自动补全；撤销重做正常
 - 工具栏：加粗、斜体、删除线、H1–H3、引用、代码块、链接、图片、表格、任务列表、分割线
@@ -38,9 +43,15 @@
 - 草稿自动备份：未保存内容定时存本地，崩溃或误关后重开提示恢复
 - 导出 HTML（带当前样式）、导出 PDF
 
+### 翻译（自备 Key）
+- 选中文本翻译（可复制 / 替换选中）与整篇翻译（分段请求带进度，代码块、链接、图片路径不翻；原文/译文对照查看；译文另存为新 .md）
+- 五种接法，设置里选：大模型 API（OpenAI 兼容，接口地址 / Key / 模型名自填，DeepSeek、Agnes 等可用）、DeepL（Key 自填，免费/付费域名自动判断）、百度翻译（AppID + 密钥）、有道翻译（应用ID + 应用密钥，v3 签名）、Google Cloud Translation（API Key 自填；需自备 Google Cloud API Key，国内网络可能连不上，报错会如实显示）
+- 目标语言可选中文 / 英文 / 日语 / 韩语 / 法语 / 德语 / 西班牙语 / 俄语
+- 所有 Key 只保存在本机 `%APPDATA%\md-viewer\settings.json`，绝不内置、不会写进仓库；请求失败、限流或额度错误会把服务商返回的错误如实显示
+
 ## 安装
 
-下载安装包 `MDViewer-Setup-1.2.0.exe` 双击运行（下载地址见仓库 Release 或作者提供的链接）。
+到 [Releases](https://github.com/bilibili-YZG/md-viewer/releases) 页下载最新安装包 `MDViewer-Setup-1.3.0.exe`，双击运行。
 
 - 安装向导可**自定义安装路径**
 - 安装时可勾选（均可取消）：
@@ -64,6 +75,8 @@
 | Ctrl+B / Ctrl+I | 加粗 / 斜体（编辑时） |
 | Ctrl+K | 插入链接（编辑时） |
 | Tab / Shift+Tab | 缩进 / 反缩进（编辑时） |
+| Ctrl+W | 关闭标签 |
+| Ctrl+Tab | 切换标签 |
 | Ctrl+, | 查看样式设置 |
 | F9 | 专注模式 |
 | ? | 快捷键一览 |
@@ -77,16 +90,15 @@ npm start          # 本地运行
 npm run pack:win   # 打包 Windows NSIS 安装包（输出到 ../release）
 ```
 
-技术栈：Electron、marked、DOMPurify、highlight.js、Mermaid、KaTeX，第三方库以 vendor 形式随源码提供，离线可用。安装包经 electron-builder NSIS 打包，asar 开启，语言包只保留中文与英文以瘦身。
+技术栈：Electron、marked、DOMPurify、highlight.js、CodeMirror 6、Mermaid、KaTeX，第三方库以 vendor 形式随源码提供，离线可用。安装包经 electron-builder NSIS 打包，asar 开启，语言包只保留中文与英文以瘦身。
 
 ## 后续计划（路线图）
 
 - 自动更新
-- 多标签页
 - 跨文件全文搜索
 - 导出长图
-- 中英双语界面
 - 便携版（免安装）
+- 腾讯翻译等更多翻译预设
 - 代码签名（消除 SmartScreen 提示）
 
 ## 许可证
