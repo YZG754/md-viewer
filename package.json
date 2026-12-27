@@ -1,0 +1,67 @@
+{
+  "name": "md-viewer",
+  "version": "1.2.0",
+  "description": "MD 查看器",
+  "author": "YZG754",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "club.slpd.mdviewer",
+    "productName": "MD查看器",
+    "asar": true,
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "directories": {
+      "output": "../release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "app-extra.js",
+      "index.html",
+      "style.css",
+      "vendor/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false,
+      "artifactName": "MDViewer-Setup-${version}.exe",
+      "executableName": "MDViewer"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MD查看器",
+      "include": "installer.nsh",
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ],
+      "language": "2052"
+    },
+    "toolsets": {
+      "wine": "1.0.1"
+    }
+  }
+}

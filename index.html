@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <title>MD 查看器</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="vendor/katex.min.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">MD 查看器</span>
+        <span>
+          <button id="btn-help" title="快捷键一览 (?)">?</button>
+          <button id="btn-settings" title="查看样式设置 (Ctrl+,)">⚙</button>
+          <button id="btn-theme" title="切换主题">☀️</button>
+        </span>
+      </div>
+      <div class="sidebar-actions">
+        <button id="btn-open" title="打开文件 (Ctrl+O)">📂 打开</button>
+        <button id="btn-open-folder" title="打开文件夹">🗂 目录</button>
+        <button id="btn-new-window" title="新窗口 (Ctrl+Shift+N)">＋ 新窗</button>
+      </div>
+      <div id="recent-label">最近打开</div>
+      <ul id="recent-list"></ul>
+      <div id="dir-label">文件树</div>
+      <div id="file-tree"></div>
+      <div id="drop-hint">拖入 .md 文件 · Ctrl+O 打开 · Ctrl+E 编辑</div>
+    </aside>
+
+    <main id="content-area">
+      <div id="content-header">
+        <span id="content-title">未打开文件</span>
+        <span id="content-path"></span>
+        <span id="header-actions">
+          <button id="btn-new-doc" title="新建文档 (Ctrl+N)">📄 新建</button>
+          <button id="btn-edit" title="编辑 / 预览切换 (Ctrl+E)">✏️ 编辑</button>
+          <button id="btn-save" title="保存 (Ctrl+S)" hidden>💾 保存</button>
+          <button id="btn-focus" title="专注模式 (F9)">🎯</button>
+        </span>
+      </div>
+      <div id="edit-toolbar" hidden>
+        <button data-tool="bold" title="加粗 (Ctrl+B)"><b>B</b></button>
+        <button data-tool="italic" title="斜体 (Ctrl+I)"><i>I</i></button>
+        <button data-tool="strike" title="删除线"><s>S</s></button>
+        <span class="tool-sep"></span>
+        <button data-tool="h1" title="一级标题">H1</button>
+        <button data-tool="h2" title="二级标题">H2</button>
+        <button data-tool="h3" title="三级标题">H3</button>
+        <span class="tool-sep"></span>
+        <button data-tool="quote" title="引用">❝</button>
+        <button data-tool="code" title="代码块">&lt;/&gt;</button>
+        <button data-tool="link" title="链接 (Ctrl+K)">🔗</button>
+        <button data-tool="image" title="插入图片">🖼</button>
+        <button data-tool="table" title="插入表格">▦</button>
+        <button data-tool="task" title="任务列表">☑</button>
+        <button data-tool="hr" title="分割线">―</button>
+        <span class="tool-sep"></span>
+        <button data-tool="replace" title="查找替换 (Ctrl+H)">⇄ 替换</button>
+        <button data-tool="export-html" title="导出 HTML">HTML</button>
+        <button data-tool="export-pdf" title="导出 PDF">PDF</button>
+      </div>
+      <div id="replace-bar" hidden>
+        <input id="replace-find" type="text" placeholder="查找">
+        <input id="replace-with" type="text" placeholder="替换为">
+        <button id="replace-one">替换</button>
+        <button id="replace-all">全部替换</button>
+        <span id="replace-count"></span>
+        <button id="replace-close">✕</button>
+      </div>
+      <div id="search-bar" hidden>
+        <input id="search-input" type="text" placeholder="在本文中查找…">
+        <span id="search-count"></span>
+        <button id="search-prev" title="上一个 (Shift+Enter)">↑</button>
+        <button id="search-next" title="下一个 (Enter)">↓</button>
+        <button id="search-close" title="关闭 (Esc)">✕</button>
+      </div>
+      <div id="notice-bar" hidden></div>
+      <div id="work-area">
+        <div id="editor-pane" hidden>
+          <div id="editor-gutter"></div>
+          <div id="editor-wrap">
+            <div id="editor-line-stripe"></div>
+            <textarea id="editor" spellcheck="false" placeholder="在这里写 Markdown…"></textarea>
+          </div>
+        </div>
+        <div id="content">
+          <div id="placeholder">
+            <div class="placeholder-icon">📄</div>
+            <p>拖入或选择一个 Markdown 文件开始查看</p>
+            <p class="hint">支持 .md / .markdown，点左侧「打开」或按 Ctrl+O；Ctrl+N 新建文档</p>
+          </div>
+        </div>
+      </div>
+      <div id="status-bar" hidden>
+        <span id="status-pos">行 1，列 1</span>
+        <span id="status-count"></span>
+        <span id="status-dirty"></span>
+      </div>
+    </main>
+
+    <aside id="toc-panel">
+      <div class="sidebar-header"><span class="sidebar-title">目录</span></div>
+      <nav id="toc"></nav>
+    </aside>
+  </div>
+
+  <div id="settings-panel" hidden>
+    <div class="panel-head"><span>查看样式</span><button id="settings-close">✕</button></div>
+    <label>主题
+      <select id="set-preset">
+        <option value="dark">暗夜</option>
+        <option value="light">浅色</option>
+        <option value="sepia">护眼</option>
+      </select>
+    </label>
+    <label>字体
+      <select id="set-font">
+        <option value="system">系统默认</option>
+        <option value="yahei">微软雅黑</option>
+        <option value="songti">宋体</option>
+        <option value="kaiti">楷体</option>
+        <option value="mono">等宽</option>
+      </select>
+    </label>
+    <label>字号 <span id="set-fontsize-val"></span>
+      <input id="set-fontsize" type="range" min="13" max="22" step="0.5">
+    </label>
+    <label>行高 <span id="set-lineheight-val"></span>
+      <input id="set-lineheight" type="range" min="1.4" max="2.2" step="0.05">
+    </label>
+    <label>正文宽度 <span id="set-width-val"></span>
+      <input id="set-width" type="range" min="620" max="1120" step="20">
+    </label>
+    <button id="settings-reset">恢复默认</button>
+  </div>
+
+  <div id="modal-mask" hidden>
+    <div id="modal-box">
+      <div id="modal-title"></div>
+      <div id="modal-body"></div>
+      <div id="modal-actions"></div>
+    </div>
+  </div>
+
+  <script src="vendor/marked.min.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="vendor/highlight.min.js"></script>
+  <script src="vendor/katex.min.js"></script>
+  <script src="vendor/mermaid.min.js"></script>
+  <script src="renderer.js"></script>
+  <script src="app-extra.js"></script>
+</body>
+</html>

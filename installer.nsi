@@ -1,0 +1,133 @@
+; MD 查看器 NSIS 安装脚本（手工脚本，绕开 electron-builder 在 Linux 上提取卸载器需要 wine 的问题）
+; 用法: makensis -DAPP_DIR=<win-unpacked目录> -DOUT_FILE=<输出exe> installer.nsi
+Unicode True
+!include "MUI2.nsh"
+!include "nsDialogs.nsh"
+!include "LogicLib.nsh"
+
+!ifndef APP_DIR
+  !define APP_DIR "..\release\win-unpacked"
+!endif
+!ifndef OUT_FILE
+  !define OUT_FILE "..\release\MDViewer-Setup-1.2.0.exe"
+!endif
+
+Name "MD查看器"
+OutFile "${OUT_FILE}"
+InstallDir "$LOCALAPPDATA\Programs\MDViewer"
+InstallDirRegKey HKCU "Software\MDViewer" "InstallDir"
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+BrandingText "MD查看器 1.2.0"
+
+Var AssocCheckbox
+Var AssocState
+Var CtxCheckbox
+Var CtxState
+
+!define MUI_ABORTWARNING
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
+Page custom AssocPageCreate AssocPageLeave
+!insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\MDViewer.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "立即运行 MD查看器"
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_UNPAGE_FINISH
+!insertmacro MUI_LANGUAGE "SimpChinese"
+!insertmacro MUI_LANGUAGE "English"
+
+Function .onInit
+  StrCpy $AssocState 1
+  StrCpy $CtxState 1
+FunctionEnd
+
+Function AssocPageCreate
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateLabel} 0 0 100% 36u "文件关联（可选）$\r$\n勾选后，.md 和 .markdown 文件将注册为用「MD查看器」打开。Windows 10/11 可能仍需你在「设置 → 默认应用」里确认一次。"
+  Pop $1
+  ${NSD_CreateCheckbox} 0 44u 100% 12u "设为 .md / .markdown 默认打开方式"
+  Pop $AssocCheckbox
+  ${If} $AssocState == 1
+    ${NSD_Check} $AssocCheckbox
+  ${EndIf}
+  ${NSD_CreateCheckbox} 0 62u 100% 12u "添加资源管理器右键菜单「用 MD 查看器打开」"
+  Pop $CtxCheckbox
+  ${If} $CtxState == 1
+    ${NSD_Check} $CtxCheckbox
+  ${EndIf}
+  nsDialogs::Show
+FunctionEnd
+
+Function AssocPageLeave
+  ${NSD_GetState} $AssocCheckbox $AssocState
+  ${NSD_GetState} $CtxCheckbox $CtxState
+FunctionEnd
+
+Section "安装" SecMain
+  SetOutPath "$INSTDIR"
+  File /r "${APP_DIR}\*.*"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateShortcut "$DESKTOP\MD查看器.lnk" "$INSTDIR\MDViewer.exe"
+  CreateDirectory "$SMPROGRAMS\MD查看器"
+  CreateShortcut "$SMPROGRAMS\MD查看器\MD查看器.lnk" "$INSTDIR\MDViewer.exe"
+  CreateShortcut "$SMPROGRAMS\MD查看器\卸载 MD查看器.lnk" "$INSTDIR\Uninstall.exe"
+  WriteRegStr HKCU "Software\MDViewer" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayName" "MD查看器 1.2.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayIcon" "$INSTDIR\MDViewer.exe,0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "Publisher" "YZG754"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayVersion" "1.2.0"
+
+  ${If} $AssocState == 1
+    WriteRegStr HKCU "Software\Classes\MDViewer.md" "" "Markdown 文档"
+    WriteRegStr HKCU "Software\Classes\MDViewer.md\DefaultIcon" "" "$INSTDIR\MDViewer.exe,0"
+    WriteRegStr HKCU "Software\Classes\MDViewer.md\shell\open\command" "" '"$INSTDIR\MDViewer.exe" "%1"'
+    WriteRegStr HKCU "Software\Classes\.md" "" "MDViewer.md"
+    WriteRegStr HKCU "Software\Classes\.md\OpenWithProgids" "MDViewer.md" ""
+    WriteRegStr HKCU "Software\Classes\.markdown" "" "MDViewer.md"
+    WriteRegStr HKCU "Software\Classes\.markdown\OpenWithProgids" "MDViewer.md" ""
+    WriteRegStr HKCU "Software\MDViewer\Capabilities" "ApplicationName" "MD查看器"
+    WriteRegStr HKCU "Software\MDViewer\Capabilities" "ApplicationDescription" "Markdown 查看器"
+    WriteRegStr HKCU "Software\MDViewer\Capabilities\FileAssociations" ".md" "MDViewer.md"
+    WriteRegStr HKCU "Software\MDViewer\Capabilities\FileAssociations" ".markdown" "MDViewer.md"
+    WriteRegStr HKCU "Software\RegisteredApplications" "MDViewer" "Software\MDViewer\Capabilities"
+  ${EndIf}
+
+  ${If} $CtxState == 1
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen" "" "用 MD 查看器打开"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen" "Icon" "$INSTDIR\MDViewer.exe,0"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen\command" "" '"$INSTDIR\MDViewer.exe" "%1"'
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen" "" "用 MD 查看器打开"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen" "Icon" "$INSTDIR\MDViewer.exe,0"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen\command" "" '"$INSTDIR\MDViewer.exe" "%1"'
+  ${EndIf}
+SectionEnd
+
+Section "Uninstall"
+  Delete "$DESKTOP\MD查看器.lnk"
+  RMDir /r "$SMPROGRAMS\MD查看器"
+  RMDir /r "$INSTDIR"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer"
+  DeleteRegKey HKCU "Software\Classes\MDViewer.md"
+  DeleteRegValue HKCU "Software\Classes\.md\OpenWithProgids" "MDViewer.md"
+  DeleteRegValue HKCU "Software\Classes\.markdown\OpenWithProgids" "MDViewer.md"
+  ReadRegStr $0 HKCU "Software\Classes\.md" ""
+  ${If} $0 == "MDViewer.md"
+    DeleteRegValue HKCU "Software\Classes\.md" ""
+  ${EndIf}
+  ReadRegStr $0 HKCU "Software\Classes\.markdown" ""
+  ${If} $0 == "MDViewer.md"
+    DeleteRegValue HKCU "Software\Classes\.markdown" ""
+  ${EndIf}
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "MDViewer"
+  DeleteRegKey HKCU "Software\MDViewer"
+SectionEnd

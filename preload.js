@@ -1,0 +1,40 @@
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
+
+contextBridge.exposeInMainWorld("api", {
+  readFile: (p) => ipcRenderer.invoke("read-file", p),
+  resolveImage: (mdPath, src) => ipcRenderer.invoke("resolve-image", mdPath, src),
+  resolveRelative: (baseFile, rel) => ipcRenderer.invoke("resolve-relative", baseFile, rel),
+  readDir: (p) => ipcRenderer.invoke("read-dir", p),
+  openDialog: () => ipcRenderer.invoke("open-dialog"),
+  newWindow: () => ipcRenderer.invoke("new-window"),
+  getSettings: () => ipcRenderer.invoke("get-settings"),
+  setTheme: (theme) => ipcRenderer.invoke("set-theme", theme),
+  listRecent: () => ipcRenderer.invoke("list-recent"),
+  addRecent: (p) => ipcRenderer.invoke("add-recent", p),
+  watchFile: (p) => ipcRenderer.invoke("watch-file", p),
+  openExternal: (url) => ipcRenderer.invoke("open-external", url),
+  // Electron >= 32 removed File.path; webUtils is the supported replacement.
+  getPathForFile: (file) => {
+    try { return webUtils.getPathForFile(file); } catch { return ""; }
+  },
+  saveFile: (p, c) => ipcRenderer.invoke("save-file", p, c),
+  saveDialog: (name) => ipcRenderer.invoke("save-dialog", name),
+  openFolderDialog: () => ipcRenderer.invoke("open-folder-dialog"),
+  pickImage: () => ipcRenderer.invoke("pick-image"),
+  relativePath: (a, b) => ipcRenderer.invoke("relative-path", a, b),
+  checkExists: (paths) => ipcRenderer.invoke("check-exists", paths),
+  setViewSettings: (v) => ipcRenderer.invoke("set-view-settings", v),
+  setScroll: (p, top) => ipcRenderer.invoke("set-scroll", p, top),
+  setDirty: (d) => ipcRenderer.invoke("set-dirty", d),
+  forceClose: () => ipcRenderer.invoke("force-close"),
+  exportHtml: (html, name) => ipcRenderer.invoke("export-html", html, name),
+  exportPdf: (name) => ipcRenderer.invoke("export-pdf", name),
+  saveImageAsset: (md, name, b64) => ipcRenderer.invoke("save-image-asset", md, name, b64),
+  draftSave: (p, c) => ipcRenderer.invoke("draft-save", p, c),
+  draftLoad: (p) => ipcRenderer.invoke("draft-load", p),
+  draftClear: (p) => ipcRenderer.invoke("draft-clear", p),
+  onConfirmClose: (cb) => ipcRenderer.on("confirm-close", () => cb()),
+  onOpenFile: (cb) => ipcRenderer.on("open-file", (_e, p) => cb(p)),
+  onFileChanged: (cb) => ipcRenderer.on("file-changed", (_e, p) => cb(p)),
+  onMenuAction: (cb) => ipcRenderer.on("menu-action", (_e, action) => cb(action)),
+});
