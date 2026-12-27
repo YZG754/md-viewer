@@ -147,6 +147,8 @@ function setDirty(value) {
   const base = titleEl.textContent.replace(/^● /, "");
   titleEl.textContent = (value ? "● " : "") + base;
   document.getElementById("btn-save").hidden = !editing && !value;
+  document.getElementById("btn-save").classList.toggle("dirty", value);
+  titleEl.classList.toggle("dirty", value);
   if (window.__tabSync) window.__tabSync();
 }
 
@@ -226,6 +228,12 @@ async function markMissingRecent() {
 
 // Scroll position memory
 let scrollSaveTimer = null;
+let syncLockTimer = null;
+function lockScrollSync() {
+  syncingScroll = true;
+  clearTimeout(syncLockTimer);
+  syncLockTimer = setTimeout(() => { syncingScroll = false; }, 90);
+}
 document.getElementById("content").addEventListener("scroll", (e) => {
   if (!currentPath || syncingScroll) return;
   clearTimeout(scrollSaveTimer);
@@ -235,10 +243,8 @@ document.getElementById("content").addEventListener("scroll", (e) => {
   if (editing) {
     const c = e.target;
     const ratio = c.scrollTop / Math.max(1, c.scrollHeight - c.clientHeight);
-    syncingScroll = true;
+    lockScrollSync();
     editorEl.scrollTop = ratio * (editorEl.scrollHeight - editorEl.clientHeight);
-    syncGutter();
-    syncingScroll = false;
   }
 });
 
@@ -270,7 +276,7 @@ function syncGutter() { updateEditorChrome(); }
 
 function schedulePreview() {
   clearTimeout(previewTimer);
-  const delay = editorEl.value.length > 200000 ? 600 : 250; // large files: debounce harder
+  const delay = editorEl.value.length > 50000 ? 450 : 250; // large files: debounce harder
   previewTimer = setTimeout(() => {
     const c = document.getElementById("content");
     const ratio = c.scrollTop / Math.max(1, c.scrollHeight - c.clientHeight);
@@ -294,9 +300,8 @@ editorEl.addEventListener("scroll", () => {
   if (!editing || syncingScroll) return;
   const ratio = editorEl.scrollTop / Math.max(1, editorEl.scrollHeight - editorEl.clientHeight);
   const c = document.getElementById("content");
-  syncingScroll = true;
+  lockScrollSync();
   c.scrollTop = ratio * (c.scrollHeight - c.clientHeight);
-  syncingScroll = false;
 });
 
 
@@ -453,6 +458,8 @@ async function saveCurrent() {
   savedContent = editorEl.value;
   setDirty(false);
   await window.api.draftClear(currentPath).catch(() => {});
+  showNotice(t("savedOk"));
+  setTimeout(() => { document.getElementById("notice-bar").hidden = true; }, 1600);
   refreshRecent();
   refreshDirTree(dirName(currentPath));
   return true;
@@ -704,7 +711,9 @@ document.addEventListener("keydown", (e) => {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
   const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-  if (mod && key === "s") { e.preventDefault(); e.shiftKey ? saveAs() : saveCurrent(); }
+  if (mod && key === "o") { e.preventDefault(); document.getElementById("btn-open").click(); }
+  else if (mod && key === "n" && e.shiftKey) { e.preventDefault(); window.api.newWindow(); }
+  else if (mod && key === "s") { e.preventDefault(); e.shiftKey ? saveAs() : saveCurrent(); }
   else if (mod && key === "n" && !e.shiftKey) { e.preventDefault(); newDoc(); }
   else if (mod && key === "e") { e.preventDefault(); setEditing(!editing); }
   else if (mod && key === "h") { e.preventDefault(); showReplace(); }
@@ -763,7 +772,7 @@ function renderTabs() {
   bar.innerHTML = "";
   tabs.forEach((tab) => {
     const el = document.createElement("div");
-    el.className = "tab" + (tab.id === activeTabId ? " active" : "");
+    el.className = "tab" + (tab.id === activeTabId ? " active" : "") + ((tab.id === activeTabId ? dirty : tab.dirty) ? " dirty" : "");
     el.title = tab.path || tab.title;
     const label = document.createElement("span");
     label.className = "tab-label";
@@ -788,10 +797,15 @@ async function loadTab(tab) {
   document.getElementById("content-title").textContent = tab.path ? baseName(tab.path) : tab.title;
   document.getElementById("content-path").textContent = tab.path || t("untitledPath");
   document.title = `${tab.path ? baseName(tab.path) : tab.title} - ${t("appName")}`;
-  setEditing(tab.editing);
+  setEditing(!!tab.editing);
   dirty = tab.dirty;
   window.__mdDirty = dirty;
   document.getElementById("status-dirty").textContent = dirty ? t("unsaved") : "";
+  const titleEl2 = document.getElementById("content-title");
+  titleEl2.textContent = (dirty ? "● " : "") + titleEl2.textContent.replace(/^● /, "");
+  titleEl2.classList.toggle("dirty", dirty);
+  document.getElementById("btn-save").classList.toggle("dirty", dirty);
+  document.getElementById("btn-save").hidden = !editing && !dirty;
   if (tab.path || tab.content) {
     await renderMarkdown(tab.content, tab.path);
     document.getElementById("content").scrollTop = tab.scroll || 0;
@@ -858,6 +872,7 @@ openFile = async function (filePath) {
   tabs.push(tab);
   activeTabId = tab.id;
   dirty = false;
+  setEditing(false); // new file: preview mode, don't inherit previous tab's editing
   await _openFileTabs(filePath);
   if (!currentPath) { // open failed: drop the tab
     tabs.splice(tabs.indexOf(tab), 1);

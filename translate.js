@@ -103,7 +103,47 @@ async function translateChunked(text, onProgress) {
 }
 
 async function ensureConfigured() {
-  await loadTrSettings();
+  await document.getElementById("tr-fetch-models").addEventListener("click", async () => {
+  const btn = document.getElementById("tr-fetch-models");
+  const status = document.getElementById("tr-models-status");
+  const list = document.getElementById("tr-model-list");
+  btn.disabled = true;
+  status.hidden = false;
+  status.textContent = t("trFetchingModels");
+  try {
+    const r = await window.api.listModels({
+      openaiUrl: document.getElementById("tr-openai-url").value.trim(),
+      openaiKey: document.getElementById("tr-openai-key").value.trim(),
+    });
+    if (!r || !r.ok) throw new Error((r && r.error) || "request failed");
+    const models = r.models || [];
+    if (!models.length) {
+      list.hidden = true;
+      status.textContent = t("trModelsEmpty");
+      return;
+    }
+    list.innerHTML = "";
+    models.forEach((id) => {
+      const opt = document.createElement("option");
+      opt.value = id; opt.textContent = id;
+      list.appendChild(opt);
+    });
+    const cur = document.getElementById("tr-openai-model").value.trim();
+    if (models.includes(cur)) list.value = cur;
+    list.hidden = false;
+    status.textContent = t("trModelsCount", { n: models.length });
+  } catch (err) {
+    list.hidden = true;
+    status.textContent = t("trModelsFailed", { msg: err.message || err });
+  } finally {
+    btn.disabled = false;
+  }
+});
+document.getElementById("tr-model-list").addEventListener("change", (e) => {
+  document.getElementById("tr-openai-model").value = e.target.value;
+  saveTrSettings();
+});
+loadTrSettings();
   if (trConfigured()) return true;
   const go = await showModal(t("trMenuTitle"), t("trNotConfigured"), [
     { label: t("trGoSettings"), value: true, primary: true },
@@ -204,5 +244,45 @@ document.getElementById("btn-translate").addEventListener("click", async () => {
   else if (choice === "whole") translateWhole();
 });
 
+document.getElementById("tr-fetch-models").addEventListener("click", async () => {
+  const btn = document.getElementById("tr-fetch-models");
+  const status = document.getElementById("tr-models-status");
+  const list = document.getElementById("tr-model-list");
+  btn.disabled = true;
+  status.hidden = false;
+  status.textContent = t("trFetchingModels");
+  try {
+    const r = await window.api.listModels({
+      openaiUrl: document.getElementById("tr-openai-url").value.trim(),
+      openaiKey: document.getElementById("tr-openai-key").value.trim(),
+    });
+    if (!r || !r.ok) throw new Error((r && r.error) || "request failed");
+    const models = r.models || [];
+    if (!models.length) {
+      list.hidden = true;
+      status.textContent = t("trModelsEmpty");
+      return;
+    }
+    list.innerHTML = "";
+    models.forEach((id) => {
+      const opt = document.createElement("option");
+      opt.value = id; opt.textContent = id;
+      list.appendChild(opt);
+    });
+    const cur = document.getElementById("tr-openai-model").value.trim();
+    if (models.includes(cur)) list.value = cur;
+    list.hidden = false;
+    status.textContent = t("trModelsCount", { n: models.length });
+  } catch (err) {
+    list.hidden = true;
+    status.textContent = t("trModelsFailed", { msg: err.message || err });
+  } finally {
+    btn.disabled = false;
+  }
+});
+document.getElementById("tr-model-list").addEventListener("change", (e) => {
+  document.getElementById("tr-openai-model").value = e.target.value;
+  saveTrSettings();
+});
 loadTrSettings();
 window.__trTest = { protectMarkdown, restoreMarkdown, segmentText };

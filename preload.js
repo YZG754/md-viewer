@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld("api", {
   setLang: (l) => ipcRenderer.invoke("set-lang", l),
   setTranslateSettings: (c) => ipcRenderer.invoke("set-translate-settings", c),
   translate: (text, target) => ipcRenderer.invoke("translate", text, target),
+  listModels: (cfg) => ipcRenderer.invoke("list-models", cfg),
   openExternal: (url) => ipcRenderer.invoke("open-external", url),
   // Electron >= 32 removed File.path; webUtils is the supported replacement.
   getPathForFile: (file) => {

@@ -152,6 +152,11 @@
       <label><span data-i18n="trBaseUrl">接口地址</span><input id="tr-openai-url" type="text" placeholder="https://api.deepseek.com/v1"></label>
       <label>API Key<input id="tr-openai-key" type="password" autocomplete="off"></label>
       <label><span data-i18n="trModel">模型名</span><input id="tr-openai-model" type="text" placeholder="deepseek-chat"></label>
+      <div class="tr-models-row">
+        <button id="tr-fetch-models" type="button" data-i18n="trFetchModels">获取模型列表</button>
+        <select id="tr-model-list" hidden></select>
+      </div>
+      <div id="tr-models-status" class="tr-note" hidden></div>
     </div>
     <div id="tr-fields-deepl" class="tr-fields" hidden>
       <label>DeepL API Key<input id="tr-deepl-key" type="password" autocomplete="off"></label>

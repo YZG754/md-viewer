@@ -151,4 +151,32 @@ async function translateText(cfg, text, target, fetchImpl) {
   return parseResponse(cfg.provider, res.status, data);
 }
 
-module.exports = { buildRequest, parseResponse, translateText, youdaoInput, md5, sha256, LANG_NAMES };
+// GET {base}/models (OpenAI-compatible) -> array of model ids.
+function buildModelsRequest(cfg) {
+  const base = String((cfg && cfg.openaiUrl) || "").replace(/\/+$/, "");
+  if (!base) throw new Error("Base URL not configured.");
+  const headers = {};
+  if (cfg.openaiKey) headers.Authorization = "Bearer " + cfg.openaiKey;
+  return { url: base + "/models", options: { method: "GET", headers } };
+}
+function parseModelsResponse(status, data) {
+  if (status >= 400 || !data || data.error) {
+    const e = data && data.error;
+    throw new Error(`HTTP ${status}: ${e ? (e.message || JSON.stringify(e)) : "request failed"}`);
+  }
+  const list = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
+  return list.map((m) => (typeof m === "string" ? m : m && m.id)).filter(Boolean);
+}
+async function listModels(cfg, fetchImpl) {
+  const doFetch = fetchImpl || fetch;
+  const { url, options } = buildModelsRequest(cfg);
+  let res;
+  try { res = await doFetch(url, options); }
+  catch (err) { throw new Error(`Network error: ${err.message || err}`); }
+  let data = null;
+  const raw = await res.text();
+  try { data = JSON.parse(raw); } catch { /* keep null */ }
+  if (!data) throw new Error(`HTTP ${res.status}: ${raw.slice(0, 300)}`);
+  return parseModelsResponse(res.status, data);
+}
+module.exports = { buildRequest, parseResponse, translateText, youdaoInput, md5, sha256, LANG_NAMES, buildModelsRequest, parseModelsResponse, listModels };

@@ -28,7 +28,7 @@ const I18N = {
     scBoldItalic: "加粗 / 斜体（编辑时）", scLink: "插入链接（编辑时）", scTab: "缩进 / 反缩进（编辑时）",
     scSettings: "查看样式设置", scFocus: "专注模式", scHelp: "快捷键一览", scEsc: "关闭查找 / 面板",
     scCloseTab: "关闭标签", scSwitchTab: "切换标签",
-    unsaved: "● 未保存", dirtyTitle: "有未保存的修改", dirtyBody: "当前文档还没保存，怎么办？",
+    savedOk: "已保存 ✓", unsaved: "● 未保存", dirtyTitle: "有未保存的修改", dirtyBody: "当前文档还没保存，怎么办？",
     saveBtn: "保存", discard: "不保存", cancel: "取消",
     draftTitle: "发现未保存草稿", draftBody: "这份文件有一份 {time} 的未保存草稿，恢复吗？",
     restoreDraft: "恢复草稿", dropDraft: "丢弃",
@@ -72,7 +72,7 @@ const I18N = {
     scBoldItalic: "Bold / italic (editing)", scLink: "Insert link (editing)", scTab: "Indent / outdent (editing)",
     scSettings: "Reading style", scFocus: "Focus mode", scHelp: "Keyboard shortcuts", scEsc: "Close find / panel",
     scCloseTab: "Close tab", scSwitchTab: "Switch tab",
-    unsaved: "● Unsaved", dirtyTitle: "Unsaved changes", dirtyBody: "This document has unsaved changes. What now?",
+    savedOk: "Saved ✓", unsaved: "● Unsaved", dirtyTitle: "Unsaved changes", dirtyBody: "This document has unsaved changes. What now?",
     saveBtn: "Save", discard: "Discard", cancel: "Cancel",
     draftTitle: "Unsaved draft found", draftBody: "This file has an unsaved draft from {time}. Restore it?",
     restoreDraft: "Restore draft", dropDraft: "Discard",
@@ -118,7 +118,7 @@ Object.assign(I18N["zh-CN"], {
   trSelTitle: "翻译选中文本", trWhole: "整篇翻译", trSelection: "翻译选中", trNotConfigured: "还没配置翻译服务，先去设置里填接口和 Key。",
   trGoSettings: "去设置", trTranslating: "翻译中… {done}/{total}", trFailed: "翻译失败：{msg}",
   trCopy: "复制译文", trReplaceSel: "替换选中", trSaveAs: "译文另存为 .md", trBilingual: "原文/译文对照", trShowOriginal: "只看原文",
-  trDone: "整篇翻译完成", trNoSelection: "先选中一段文字，或选择整篇翻译。", trMenuTitle: "翻译",
+  trFetchModels: "获取模型列表", trFetchingModels: "获取中…", trModelsEmpty: "接口返回了空列表，可手填模型名。", trModelsFailed: "获取失败：{msg}", trModelsCount: "已获取 {n} 个模型，点下拉选择。", trDone: "整篇翻译完成", trNoSelection: "先选中一段文字，或选择整篇翻译。", trMenuTitle: "翻译",
 });
 Object.assign(I18N.en, {
   translate: "Translate", translateSettings: "Translation service", trProvider: "Provider", trNone: "Not configured",
@@ -132,5 +132,5 @@ Object.assign(I18N.en, {
   trGoSettings: "Open settings", trTranslating: "Translating… {done}/{total}", trFailed: "Translation failed: {msg}",
   trCopy: "Copy translation", trReplaceSel: "Replace selection", trSaveAs: "Save translation as .md",
   trBilingual: "Original / translation", trShowOriginal: "Original only",
-  trDone: "Document translated", trNoSelection: "Select some text first, or translate the whole document.", trMenuTitle: "Translate",
+  trFetchModels: "Fetch model list", trFetchingModels: "Fetching…", trModelsEmpty: "The endpoint returned an empty list; type a model name manually.", trModelsFailed: "Fetch failed: {msg}", trModelsCount: "Fetched {n} models; pick one from the list.", trDone: "Document translated", trNoSelection: "Select some text first, or translate the whole document.", trMenuTitle: "Translate",
 });

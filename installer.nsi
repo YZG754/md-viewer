@@ -9,7 +9,7 @@ Unicode True
   !define APP_DIR "..\release\win-unpacked"
 !endif
 !ifndef OUT_FILE
-  !define OUT_FILE "..\release\MDViewer-Setup-1.3.0.exe"
+  !define OUT_FILE "..\release\MDViewer-Setup-1.3.1.exe"
 !endif
 
 Name "MD查看器"
@@ -18,7 +18,7 @@ InstallDir "$LOCALAPPDATA\Programs\MDViewer"
 InstallDirRegKey HKCU "Software\MDViewer" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-BrandingText "MD查看器 1.3.0"
+BrandingText "MD查看器 1.3.1"
 
 Var AssocCheckbox
 Var AssocState
@@ -48,10 +48,20 @@ LangString AssocCtx ${LANG_SIMPCHINESE} "添加资源管理器右键菜单「用
 LangString AssocCtx ${LANG_ENGLISH} "Add Explorer context menu 'Open with MD Viewer'"
 LangString RunNow ${LANG_SIMPCHINESE} "立即运行 MD查看器"
 LangString RunNow ${LANG_ENGLISH} "Run MD Viewer now"
+LangString RunningMsg ${LANG_SIMPCHINESE} "检测到 MD查看器 正在运行。点「确定」将关闭它并覆盖升级（设置与数据保留），点「取消」退出安装。"
+LangString RunningMsg ${LANG_ENGLISH} "MD Viewer is currently running. Click OK to close it and upgrade in place (settings and data are kept), or Cancel to exit setup."
 
 Function .onInit
   StrCpy $AssocState 1
   StrCpy $CtxState 1
+  ; 覆盖升级：检测旧版安装目录，默认填旧目录（仍可在目录页修改）
+  ReadRegStr $0 HKCU "Software\MDViewer" "InstallDir"
+  ${If} $0 == ""
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "InstallLocation"
+  ${EndIf}
+  ${If} $0 != ""
+    StrCpy $INSTDIR $0
+  ${EndIf}
 FunctionEnd
 
 Function AssocPageCreate
@@ -81,6 +91,16 @@ Function AssocPageLeave
 FunctionEnd
 
 Section "安装" SecMain
+  ; 升级前若程序正在运行，提示后关闭进程再覆盖，避免文件占用
+  nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq MDViewer.exe" /NH | find /I "MDViewer.exe"'
+  Pop $0
+  Pop $1
+  ${If} $0 == 0
+    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "$(RunningMsg)" IDOK +2
+    Abort
+    nsExec::Exec 'taskkill /IM MDViewer.exe /F'
+    Sleep 800
+  ${EndIf}
   SetOutPath "$INSTDIR"
   File /r "${APP_DIR}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -89,11 +109,12 @@ Section "安装" SecMain
   CreateShortcut "$SMPROGRAMS\MD查看器\MD查看器.lnk" "$INSTDIR\MDViewer.exe" "" "$INSTDIR\MDViewer.exe" 0
   CreateShortcut "$SMPROGRAMS\MD查看器\卸载 MD查看器.lnk" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\MDViewer" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayName" "MD查看器 1.3.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayName" "MD查看器 1.3.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayIcon" "$INSTDIR\MDViewer.exe,0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "Publisher" "YZG754"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayVersion" "1.3.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayVersion" "1.3.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "InstallLocation" "$INSTDIR"
 
   ${If} $AssocState == 1
     WriteRegStr HKCU "Software\Classes\MDViewer.md" "" "Markdown 文档"

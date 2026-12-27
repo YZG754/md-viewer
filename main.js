@@ -71,6 +71,9 @@ function createWindow(mdPath) {
     backgroundColor: settings.theme === "dark" ? "#0f0f1a" : "#f8f9fa",
   });
   windows.add(win);
+  const wcId = win.webContents.id; // capture now: webContents is destroyed by 'closed'
+  win.removeMenu(); // no native menu bar (also stops Alt from popping it up)
+  win.setMenuBarVisibility(false);
   let boundsTimer = null;
   const saveBounds = () => {
     clearTimeout(boundsTimer);
@@ -81,15 +84,16 @@ function createWindow(mdPath) {
   win.on("resize", saveBounds);
   win.on("move", saveBounds);
   win.on("close", (event) => {
-    if (!win._forceClose && win._dirty) {
+    if (!win._forceClose && win._dirty && !win.isDestroyed() && !win.webContents.isDestroyed()) {
       event.preventDefault();
       win.webContents.send("confirm-close");
     }
   });
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => { if (!win.isDestroyed()) win.show(); });
   win.on("closed", () => {
+    clearTimeout(boundsTimer);
     windows.delete(win);
-    stopWatch(win.webContents.id);
+    stopWatch(wcId);
   });
 
   // External links open in the system browser, never navigate this window away.
@@ -107,7 +111,7 @@ function createWindow(mdPath) {
   win.loadFile(path.join(__dirname, "index.html"));
   if (mdPath) {
     win.webContents.once("did-finish-load", () => {
-      if (!win.isDestroyed()) win.webContents.send("open-file", mdPath);
+      if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send("open-file", mdPath);
     });
   }
   return win;
@@ -132,52 +136,6 @@ function resolvedLang() {
 }
 function L(key) { return MENU_I18N[resolvedLang()][key] || key; }
 
-function buildMenu() {
-  const sendToFocused = (action) => {
-    const win = BrowserWindow.getFocusedWindow() || [...windows][0];
-    if (win && !win.isDestroyed()) win.webContents.send("menu-action", action);
-    else if (action === "new-window") createWindow(null);
-  };
-  const template = [
-    {
-      label: L("file"),
-      submenu: [
-        { label: L("open"), accelerator: "CmdOrCtrl+O", click: () => sendToFocused("open-file-dialog") },
-        { label: L("newDoc"), accelerator: "CmdOrCtrl+N", click: () => sendToFocused("new-doc") },
-        { label: L("newWindow"), accelerator: "CmdOrCtrl+Shift+N", click: () => createWindow(null) },
-        { type: "separator" },
-        { label: L("save"), accelerator: "CmdOrCtrl+S", click: () => sendToFocused("save") },
-        { label: L("saveAs"), accelerator: "CmdOrCtrl+Shift+S", click: () => sendToFocused("save-as") },
-        { label: L("exportHtml"), click: () => sendToFocused("export-html") },
-        { label: L("exportPdf"), click: () => sendToFocused("export-pdf") },
-        { type: "separator" },
-        { role: "quit", label: L("quit") },
-      ],
-    },
-    {
-      label: L("edit"),
-      submenu: [
-        { role: "copy", label: L("copy") },
-        { role: "selectAll", label: L("selectAll") },
-        { type: "separator" },
-        { label: L("find"), accelerator: "CmdOrCtrl+F", click: () => sendToFocused("find") },
-      ],
-    },
-    {
-      label: L("view"),
-      submenu: [
-        { role: "reload", label: L("reload") },
-        { role: "toggleDevTools", label: L("devTools") },
-        { type: "separator" },
-        { role: "resetZoom", label: L("resetZoom") },
-        { role: "zoomIn", label: L("zoomIn") },
-        { role: "zoomOut", label: L("zoomOut") },
-      ],
-    },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-}
-
 // ---------- File watching (auto-refresh, per window) ----------
 function stopWatch(id, filePath) {
   const map = watchers.get(id);
@@ -194,18 +152,19 @@ function stopWatch(id, filePath) {
 }
 
 function startWatch(sender, filePath) {
-  stopWatch(sender.id, filePath);
+  const senderId = sender.id; // capture: sender may be destroyed when callbacks fire
+  stopWatch(senderId, filePath);
   let watcher;
   try {
     watcher = fs.watch(filePath, () => {
-      const map = watchers.get(sender.id);
+      const map = watchers.get(senderId);
       const entry = map && map.get(filePath);
       if (!entry) return;
       clearTimeout(entry.timer);
       entry.timer = setTimeout(() => {
         if (!sender.isDestroyed()) sender.send("file-changed", filePath);
         // Editors that save via rename kill the watch; re-arm it.
-        const m2 = watchers.get(sender.id);
+        const m2 = watchers.get(senderId);
         if (m2 && m2.get(filePath) === entry) startWatch(sender, filePath);
       }, 250);
     });
@@ -213,8 +172,8 @@ function startWatch(sender, filePath) {
   } catch {
     return;
   }
-  if (!watchers.has(sender.id)) watchers.set(sender.id, new Map());
-  watchers.get(sender.id).set(filePath, { watcher, filePath, timer: null });
+  if (!watchers.has(senderId)) watchers.set(senderId, new Map());
+  watchers.get(senderId).set(filePath, { watcher, filePath, timer: null });
 }
 
 // ---------- IPC ----------
@@ -266,7 +225,7 @@ ipcMain.handle("read-dir", async (_e, dirPath) => {
 });
 
 ipcMain.handle("open-dialog", async (event) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
+  let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
   const result = await dialog.showOpenDialog(win, {
     title: L("openTitle"),
     properties: ["openFile"],
@@ -306,7 +265,6 @@ ipcMain.handle("unwatch-file", async (event, filePath) => stopWatch(event.sender
 ipcMain.handle("set-lang", async (_e, lang) => {
   settings.lang = ["auto", "zh-CN", "en"].includes(lang) ? lang : "auto";
   saveSettings();
-  buildMenu();
   return resolvedLang();
 });
 ipcMain.handle("set-translate-settings", async (_e, cfg) => {
@@ -314,7 +272,7 @@ ipcMain.handle("set-translate-settings", async (_e, cfg) => {
   saveSettings();
   return true;
 });
-const { translateText } = require("./translate-core");
+const { translateText, listModels } = require("./translate-core");
 ipcMain.handle("translate", async (_e, text, target) => {
   try {
     const out = await translateText(settings.translate || {}, String(text || ""), target || "en");
@@ -324,6 +282,14 @@ ipcMain.handle("translate", async (_e, text, target) => {
   }
 });
 
+ipcMain.handle("list-models", async (_e, cfg) => {
+  try {
+    const models = await listModels(cfg || {});
+    return { ok: true, models };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+});
 ipcMain.handle("open-external", async (_e, url) => {
   if (isExternalUrl(url)) await shell.openExternal(url);
 });
@@ -345,7 +311,7 @@ ipcMain.handle("save-file", async (_e, filePath, content) => {
   return { path: filePath, name: path.basename(filePath), dir: path.dirname(filePath) };
 });
 ipcMain.handle("save-dialog", async (event, defaultName) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
+  let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
   const r = await dialog.showSaveDialog(win, {
     title: L("saveAsTitle"), defaultPath: defaultName || L("untitled"),
     filters: [{ name: "Markdown", extensions: ["md", "markdown"] }, { name: L("allFiles"), extensions: ["*"] }],
@@ -353,12 +319,12 @@ ipcMain.handle("save-dialog", async (event, defaultName) => {
   return r.canceled ? null : r.filePath;
 });
 ipcMain.handle("open-folder-dialog", async (event) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
+  let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
   const r = await dialog.showOpenDialog(win, { title: L("openFolder"), properties: ["openDirectory"] });
   return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
 });
 ipcMain.handle("pick-image", async (event) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
+  let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
   const r = await dialog.showOpenDialog(win, {
     title: L("pickImage"), properties: ["openFile"],
     filters: [{ name: L("images"), extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"] }],
@@ -377,15 +343,15 @@ ipcMain.handle("set-scroll", async (_e, filePath, top) => {
   if (filePath) { settings.scrollPositions[filePath] = top; saveSettings(); }
 });
 ipcMain.handle("set-dirty", async (event, dirty) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
-  if (win) win._dirty = !!dirty;
+  let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
+  if (win && !win.isDestroyed()) win._dirty = !!dirty;
 });
 ipcMain.handle("force-close", async (event) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
-  if (win) { win._forceClose = true; win.close(); }
+  let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
+  if (win && !win.isDestroyed()) { win._forceClose = true; win.close(); }
 });
 ipcMain.handle("export-html", async (event, html, defaultName) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
+  let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
   const r = await dialog.showSaveDialog(win, {
     title: L("exportHtmlTitle"), defaultPath: defaultName || "export.html",
     filters: [{ name: "HTML", extensions: ["html"] }],
@@ -395,12 +361,13 @@ ipcMain.handle("export-html", async (event, html, defaultName) => {
   return r.filePath;
 });
 ipcMain.handle("export-pdf", async (event, defaultName) => {
-  const win = BrowserWindow.fromWebContents(event.sender);
+  let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
   const r = await dialog.showSaveDialog(win, {
     title: L("exportPdfTitle"), defaultPath: defaultName || "export.pdf",
     filters: [{ name: "PDF", extensions: ["pdf"] }],
   });
   if (r.canceled) return null;
+  if (event.sender.isDestroyed()) return null;
   const pdf = await event.sender.printToPDF({ printBackground: true, pageSize: "A4" });
   await fsp.writeFile(r.filePath, pdf);
   return r.filePath;
@@ -449,7 +416,7 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     loadSettings();
-    buildMenu();
+    Menu.setApplicationMenu(null); // in-app UI only, no native menu bar
     const startFile = mdPathFromArgv(process.argv) ||
       (settings.lastFile && fs.existsSync(settings.lastFile) ? settings.lastFile : null);
     createWindow(startFile);
