@@ -48,7 +48,7 @@ const FONT_STACKS = {
   kaiti: '"KaiTi","STKaiti",serif',
   mono: 'Consolas,"JetBrains Mono","Microsoft YaHei",monospace',
 };
-const VIEW_DEFAULTS = { preset: "dark", font: "system", fontSize: 16, lineHeight: 1.8, width: 820 };
+const VIEW_DEFAULTS = { preset: "dark", font: "system", fontSize: 16, lineHeight: 1.8, width: 820, tocOpen: true };
 let viewSettings = { ...VIEW_DEFAULTS };
 
 function applyViewSettings(persist = true) {
@@ -226,26 +226,73 @@ async function markMissingRecent() {
   });
 }
 
-// Scroll position memory
+// Scroll position memory + editor/preview scroll sync.
+// Anchor-mapped: headings pair source lines with preview offsets, linear
+// interpolation between anchors; rAF-throttled, echo-suppressed by value.
 let scrollSaveTimer = null;
-let syncLockTimer = null;
-function lockScrollSync() {
-  syncingScroll = true;
-  clearTimeout(syncLockTimer);
-  syncLockTimer = setTimeout(() => { syncingScroll = false; }, 90);
+let _syncRaf = 0, _syncSource = null, _expectContent = -1, _expectEditor = -1;
+let _anchors = null, _anchorsKey = "";
+function buildScrollAnchors() {
+  const c = document.getElementById("content");
+  const src = editorEl.value || "";
+  const key = src.length + ":" + c.scrollHeight + ":" + editorEl.scrollHeight;
+  if (_anchors && key === _anchorsKey) return _anchors;
+  const lines = src.split("\n");
+  const headLines = [];
+  let inFence = false;
+  lines.forEach((ln, idx) => {
+    if (/^```/.test(ln)) inFence = !inFence;
+    else if (!inFence && /^#{1,3}\s/.test(ln)) headLines.push(idx);
+  });
+  const heads = c.querySelectorAll("#md-viewer-content h1, #md-viewer-content h2, #md-viewer-content h3");
+  const lineH = editorEl.scrollHeight / Math.max(1, lines.length);
+  const pts = [{ e: 0, p: 0 }];
+  const n = Math.min(headLines.length, heads.length);
+  for (let i = 0; i < n; i++) {
+    pts.push({ e: headLines[i] * lineH, p: Math.max(0, heads[i].offsetTop - 12) });
+  }
+  pts.push({ e: Math.max(0, editorEl.scrollHeight - editorEl.clientHeight),
+             p: Math.max(0, c.scrollHeight - c.clientHeight) });
+  pts.sort((x, y) => x.e - y.e);
+  _anchors = pts; _anchorsKey = key;
+  return pts;
+}
+function mapScroll(pts, v, from, to) {
+  if (v <= pts[0][from]) return pts[0][to];
+  for (let i = 1; i < pts.length; i++) {
+    if (v <= pts[i][from]) {
+      const a = pts[i - 1], b = pts[i];
+      const span = Math.max(1, b[from] - a[from]);
+      return a[to] + (b[to] - a[to]) * ((v - a[from]) / span);
+    }
+  }
+  return pts[pts.length - 1][to];
+}
+function syncScrollFrom(source) {
+  if (!editing) return;
+  _syncSource = source;
+  if (_syncRaf) return;
+  _syncRaf = requestAnimationFrame(() => {
+    _syncRaf = 0;
+    const c = document.getElementById("content");
+    const pts = buildScrollAnchors();
+    if (_syncSource === "editor") {
+      const target = mapScroll(pts, editorEl.scrollTop, "e", "p");
+      if (Math.abs(c.scrollTop - target) > 1) { _expectContent = target; c.scrollTop = target; }
+    } else {
+      const target = mapScroll(pts, c.scrollTop, "p", "e");
+      if (Math.abs(editorEl.scrollTop - target) > 1) { _expectEditor = target; editorEl.scrollTop = target; }
+    }
+  });
 }
 document.getElementById("content").addEventListener("scroll", (e) => {
-  if (!currentPath || syncingScroll) return;
+  if (!currentPath) return;
   clearTimeout(scrollSaveTimer);
   const top = e.target.scrollTop;
   scrollSaveTimer = setTimeout(() => window.api.setScroll(currentPath, top).catch(() => {}), 500);
-  // Editor scroll sync (proportional)
-  if (editing) {
-    const c = e.target;
-    const ratio = c.scrollTop / Math.max(1, c.scrollHeight - c.clientHeight);
-    lockScrollSync();
-    editorEl.scrollTop = ratio * (editorEl.scrollHeight - editorEl.clientHeight);
-  }
+  if (!editing) return;
+  if (Math.abs(top - _expectContent) <= 2) { _expectContent = -1; return; } // echo of our own sync
+  syncScrollFrom("content");
 });
 
 // ---------- Editor ----------
@@ -287,6 +334,7 @@ function schedulePreview() {
 }
 
 editorEl.addEventListener("input", () => {
+  _anchors = null;
   setDirty(editorEl.value !== savedContent);
   updateEditorChrome();
   schedulePreview();
@@ -297,11 +345,9 @@ editorEl.addEventListener("input", () => {
 });
 editorEl.addEventListener("scroll", () => {
   syncGutter();
-  if (!editing || syncingScroll) return;
-  const ratio = editorEl.scrollTop / Math.max(1, editorEl.scrollHeight - editorEl.clientHeight);
-  const c = document.getElementById("content");
-  lockScrollSync();
-  c.scrollTop = ratio * (c.scrollHeight - c.clientHeight);
+  if (!editing) return;
+  if (Math.abs(editorEl.scrollTop - _expectEditor) <= 2) { _expectEditor = -1; return; }
+  syncScrollFrom("editor");
 });
 
 
@@ -605,11 +651,38 @@ async function renderTreeLevel(container, dirPath, depth, isRoot) {
 }
 let currentTreeRoot = null;
 
+
+// ---------- TOC panel: collapsible, remembered, overlay on narrow ----------
+function updateTocVisibility() {
+  const has = (window.__tocCount || 0) > 0;
+  document.body.classList.toggle("toc-empty", !has);
+  document.body.classList.toggle("toc-closed", !viewSettings.tocOpen);
+  const btn = document.getElementById("btn-toc");
+  if (btn) btn.style.opacity = has ? "" : ".35";
+}
+function setTocOpen(open, persist = true) {
+  viewSettings.tocOpen = !!open;
+  updateTocVisibility();
+  if (persist) window.api.setViewSettings(viewSettings).catch(() => {});
+}
+document.getElementById("btn-toc").addEventListener("click", () => setTocOpen(!viewSettings.tocOpen));
+document.getElementById("btn-toc-close").addEventListener("click", () => setTocOpen(false));
+if (window.innerWidth < 900 && viewSettings.tocOpen) viewSettings.tocOpen = false;
+updateTocVisibility();
+
 // ---------- Focus mode ----------
 function toggleFocus() {
   document.body.classList.toggle("focus-mode");
 }
 document.getElementById("btn-focus").addEventListener("click", toggleFocus);
+document.getElementById("focus-exit").addEventListener("click", () => document.body.classList.remove("focus-mode"));
+// Capture phase so F9/Esc work even when CodeMirror has focus.
+document.addEventListener("keydown", (e) => {
+  if (e.key === "F9") { e.preventDefault(); e.stopPropagation(); toggleFocus(); }
+  else if (e.key === "Escape" && document.body.classList.contains("focus-mode")) {
+    e.preventDefault(); e.stopPropagation(); document.body.classList.remove("focus-mode");
+  }
+}, true);
 
 // ---------- Mermaid + KaTeX + copy buttons (wrap render) ----------
 const _renderMarkdown = renderMarkdown;
@@ -723,7 +796,7 @@ document.addEventListener("keydown", (e) => {
   else if (mod && key === "k" && editing) { e.preventDefault(); TOOLS.link(); }
   else if (e.key === "F9") { e.preventDefault(); toggleFocus(); }
   else if (e.key === "?" && !typing) { e.preventDefault(); showHelp(); }
-  else if (e.key === "Escape") { settingsPanel.hidden = true; replaceBar.hidden = true; }
+  else if (e.key === "Escape") { settingsPanel.hidden = true; replaceBar.hidden = true; document.body.classList.remove("focus-mode"); }
 });
 
 window.api.onMenuAction((action) => {
@@ -742,6 +815,8 @@ window.api.onMenuAction((action) => {
     else if (settings.theme) viewSettings.preset = settings.theme;
   }
   applyViewSettings(false);
+  if (window.innerWidth < 900 && !(settings && settings.view && "tocOpen" in settings.view)) viewSettings.tocOpen = false;
+  updateTocVisibility();
   markMissingRecent();
 })();
 

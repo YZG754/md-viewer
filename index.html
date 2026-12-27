@@ -39,6 +39,7 @@
           <button id="btn-edit" data-i18n-title="editTitle" title="编辑 / 预览切换 (Ctrl+E)"><span data-i18n="edit">✏️ 编辑</span></button>
           <button id="btn-save" data-i18n-title="saveTitle" title="保存 (Ctrl+S)" hidden><span data-i18n="save">💾 保存</span></button>
           <button id="btn-translate" data-i18n-title="translate" title="翻译">🌐</button>
+          <button id="btn-toc" data-i18n-title="tocToggle" title="目录">☰</button>
           <button id="btn-focus" data-i18n-title="focus" title="专注模式 (F9)">🎯</button>
         </span>
       </div>
@@ -97,7 +98,7 @@
     </main>
 
     <aside id="toc-panel">
-      <div class="sidebar-header"><span class="sidebar-title" data-i18n="toc">目录</span></div>
+      <div class="sidebar-header"><span class="sidebar-title" data-i18n="toc">目录</span><button id="btn-toc-close" data-i18n-title="tocToggle" title="目录">›</button></div>
       <nav id="toc"></nav>
     </aside>
   </div>
@@ -199,6 +200,7 @@
     </div>
   </div>
 
+  <button id="focus-exit" data-i18n="focusExit">退出专注 (Esc)</button>
   <script src="vendor/marked.min.js"></script>
   <script src="vendor/purify.min.js"></script>
   <script src="vendor/highlight.min.js"></script>

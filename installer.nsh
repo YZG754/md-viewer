@@ -46,7 +46,7 @@ FunctionEnd
   ${If} $AssocState == 1
     ; ProgId
     WriteRegStr SHCTX "Software\Classes\MDViewer.md" "" "Markdown 文档"
-    WriteRegStr SHCTX "Software\Classes\MDViewer.md\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+    WriteRegStr SHCTX "Software\Classes\MDViewer.md\DefaultIcon" "" '"$INSTDIR\mdviewer.ico",0'
     WriteRegStr SHCTX "Software\Classes\MDViewer.md\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
     ; Extensions: default ProgId + OpenWithProgids entry
     WriteRegStr SHCTX "Software\Classes\.md" "" "MDViewer.md"
@@ -56,18 +56,20 @@ FunctionEnd
     ; Capabilities so it shows up in Windows "Default apps"
     WriteRegStr SHCTX "Software\MDViewer\Capabilities" "ApplicationName" "MD查看器"
     WriteRegStr SHCTX "Software\MDViewer\Capabilities" "ApplicationDescription" "Markdown 查看器"
+    WriteRegStr SHCTX "Software\MDViewer\Capabilities" "ApplicationIcon" '"$INSTDIR\mdviewer.ico",0'
     WriteRegStr SHCTX "Software\MDViewer\Capabilities\FileAssociations" ".md" "MDViewer.md"
     WriteRegStr SHCTX "Software\MDViewer\Capabilities\FileAssociations" ".markdown" "MDViewer.md"
     WriteRegStr SHCTX "Software\RegisteredApplications" "MDViewer" "Software\MDViewer\Capabilities"
   ${EndIf}
   ${If} $CtxState == 1
     WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen" "" "用 MD 查看器打开"
-    WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen" "Icon" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+    WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen" "Icon" '"$INSTDIR\mdviewer.ico",0'
     WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
     WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen" "" "用 MD 查看器打开"
-    WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen" "Icon" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+    WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen" "Icon" '"$INSTDIR\mdviewer.ico",0'
     WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
   ${EndIf}
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 !macroend
 
 !endif

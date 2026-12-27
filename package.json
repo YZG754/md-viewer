@@ -1,6 +1,6 @@
 {
   "name": "md-viewer",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "MD 查看器",
   "author": "YZG754",
   "main": "main.js",
@@ -74,6 +74,12 @@
     },
     "toolsets": {
       "wine": "1.0.1"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "../mdviewer.ico"
+      }
+    ]
   }
 }

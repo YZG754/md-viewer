@@ -9,7 +9,7 @@ Unicode True
   !define APP_DIR "..\release\win-unpacked"
 !endif
 !ifndef OUT_FILE
-  !define OUT_FILE "..\release\MDViewer-Setup-1.3.1.exe"
+  !define OUT_FILE "..\release\MDViewer-Setup-1.3.2.exe"
 !endif
 
 Name "MD查看器"
@@ -18,7 +18,7 @@ InstallDir "$LOCALAPPDATA\Programs\MDViewer"
 InstallDirRegKey HKCU "Software\MDViewer" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-BrandingText "MD查看器 1.3.1"
+BrandingText "MD查看器 1.3.2"
 
 Var AssocCheckbox
 Var AssocState
@@ -103,42 +103,56 @@ Section "安装" SecMain
   ${EndIf}
   SetOutPath "$INSTDIR"
   File /r "${APP_DIR}\*.*"
+  ; 独立图标文件：关联/快捷方式都指向它，不依赖 exe 图标资源
+  File "/oname=mdviewer.ico" "build\icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$DESKTOP\MD查看器.lnk" "$INSTDIR\MDViewer.exe" "" "$INSTDIR\MDViewer.exe" 0
+  CreateShortcut "$DESKTOP\MD查看器.lnk" "$INSTDIR\MDViewer.exe" "" "$INSTDIR\mdviewer.ico" 0
   CreateDirectory "$SMPROGRAMS\MD查看器"
-  CreateShortcut "$SMPROGRAMS\MD查看器\MD查看器.lnk" "$INSTDIR\MDViewer.exe" "" "$INSTDIR\MDViewer.exe" 0
+  CreateShortcut "$SMPROGRAMS\MD查看器\MD查看器.lnk" "$INSTDIR\MDViewer.exe" "" "$INSTDIR\mdviewer.ico" 0
   CreateShortcut "$SMPROGRAMS\MD查看器\卸载 MD查看器.lnk" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\MDViewer" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayName" "MD查看器 1.3.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayName" "MD查看器 1.3.2"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayIcon" "$INSTDIR\MDViewer.exe,0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayIcon" '"$INSTDIR\mdviewer.ico",0'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "Publisher" "YZG754"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayVersion" "1.3.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "DisplayVersion" "1.3.2"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\MDViewer" "InstallLocation" "$INSTDIR"
 
+  ; ProgID 与图标始终注册（不勾默认时「打开方式」列表里也要有图标）；
+  ; 图标指向独立 .ico 文件并加引号，安装目录含空格也能正确解析。
+  ; 不写 UserChoice（系统保护），用户在系统设置选为默认后靠 DefaultIcon 显示。
+  WriteRegStr HKCU "Software\Classes\MDViewer.md" "" "Markdown 文档"
+  WriteRegStr HKCU "Software\Classes\MDViewer.md" "FriendlyTypeName" "Markdown 文档"
+  WriteRegStr HKCU "Software\Classes\MDViewer.md\DefaultIcon" "" '"$INSTDIR\mdviewer.ico",0'
+  WriteRegStr HKCU "Software\Classes\MDViewer.md\shell" "" "open"
+  WriteRegStr HKCU "Software\Classes\MDViewer.md\shell\open" "" "用 MD 查看器打开"
+  WriteRegStr HKCU "Software\Classes\MDViewer.md\shell\open" "Icon" '"$INSTDIR\mdviewer.ico",0'
+  WriteRegStr HKCU "Software\Classes\MDViewer.md\shell\open\command" "" '"$INSTDIR\MDViewer.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\.md\OpenWithProgids" "MDViewer.md" ""
+  WriteRegStr HKCU "Software\Classes\.markdown\OpenWithProgids" "MDViewer.md" ""
+  WriteRegStr HKCU "Software\Classes\.md" "PerceivedType" "text"
+  WriteRegStr HKCU "Software\Classes\.markdown" "PerceivedType" "text"
+  WriteRegStr HKCU "Software\MDViewer\Capabilities" "ApplicationName" "MD查看器"
+  WriteRegStr HKCU "Software\MDViewer\Capabilities" "ApplicationDescription" "Markdown 查看器"
+  WriteRegStr HKCU "Software\MDViewer\Capabilities" "ApplicationIcon" '"$INSTDIR\mdviewer.ico",0'
+  WriteRegStr HKCU "Software\MDViewer\Capabilities\FileAssociations" ".md" "MDViewer.md"
+  WriteRegStr HKCU "Software\MDViewer\Capabilities\FileAssociations" ".markdown" "MDViewer.md"
+  WriteRegStr HKCU "Software\RegisteredApplications" "MDViewer" "Software\MDViewer\Capabilities"
   ${If} $AssocState == 1
-    WriteRegStr HKCU "Software\Classes\MDViewer.md" "" "Markdown 文档"
-    WriteRegStr HKCU "Software\Classes\MDViewer.md\DefaultIcon" "" "$INSTDIR\MDViewer.exe,0"
-    WriteRegStr HKCU "Software\Classes\MDViewer.md\shell\open\command" "" '"$INSTDIR\MDViewer.exe" "%1"'
     WriteRegStr HKCU "Software\Classes\.md" "" "MDViewer.md"
-    WriteRegStr HKCU "Software\Classes\.md\OpenWithProgids" "MDViewer.md" ""
     WriteRegStr HKCU "Software\Classes\.markdown" "" "MDViewer.md"
-    WriteRegStr HKCU "Software\Classes\.markdown\OpenWithProgids" "MDViewer.md" ""
-    WriteRegStr HKCU "Software\MDViewer\Capabilities" "ApplicationName" "MD查看器"
-    WriteRegStr HKCU "Software\MDViewer\Capabilities" "ApplicationDescription" "Markdown 查看器"
-    WriteRegStr HKCU "Software\MDViewer\Capabilities\FileAssociations" ".md" "MDViewer.md"
-    WriteRegStr HKCU "Software\MDViewer\Capabilities\FileAssociations" ".markdown" "MDViewer.md"
-    WriteRegStr HKCU "Software\RegisteredApplications" "MDViewer" "Software\MDViewer\Capabilities"
   ${EndIf}
 
   ${If} $CtxState == 1
     WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen" "" "用 MD 查看器打开"
-    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen" "Icon" "$INSTDIR\MDViewer.exe,0"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen" "Icon" '"$INSTDIR\mdviewer.ico",0'
     WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.md\shell\MDViewerOpen\command" "" '"$INSTDIR\MDViewer.exe" "%1"'
     WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen" "" "用 MD 查看器打开"
-    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen" "Icon" "$INSTDIR\MDViewer.exe,0"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen" "Icon" '"$INSTDIR\mdviewer.ico",0'
     WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen\command" "" '"$INSTDIR\MDViewer.exe" "%1"'
   ${EndIf}
+  ; 通知资源管理器关联/图标已变，刷新图标缓存（SHCNE_ASSOCCHANGED）
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 SectionEnd
 
 Section "Uninstall"
@@ -161,4 +175,5 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.markdown\shell\MDViewerOpen"
   DeleteRegValue HKCU "Software\RegisteredApplications" "MDViewer"
   DeleteRegKey HKCU "Software\MDViewer"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 SectionEnd

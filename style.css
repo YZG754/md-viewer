@@ -594,8 +594,15 @@ mark.search-hit.current { background: #ff922b; color: #fff; }
 .recent-missing { opacity:.45; text-decoration:line-through; }
 
 /* focus mode */
-body.focus-mode #app { grid-template-columns:0 1fr 0; }
+body.focus-mode #app { grid-template-columns:1fr; }
 body.focus-mode #sidebar, body.focus-mode #toc-panel { display:none; }
+body.focus-mode #tab-bar, body.focus-mode #content-header { display:none; }
+body.focus-mode #content { padding-top:48px; }
+#focus-exit { position:fixed; top:12px; right:16px; z-index:60; display:none;
+  background:var(--bg-sidebar); color:var(--text-secondary); border:1px solid var(--border);
+  border-radius:8px; padding:5px 12px; font-size:12px; cursor:pointer; opacity:.55; }
+#focus-exit:hover { opacity:1; color:var(--text); }
+body.focus-mode #focus-exit { display:block; }
 @media print {
   #sidebar,#toc-panel,#content-header,#edit-toolbar,#search-bar,#replace-bar,#status-bar,#editor-pane { display:none !important; }
   #app { grid-template-columns:1fr; } #content { overflow:visible; }
@@ -659,3 +666,19 @@ body.focus-mode #sidebar, body.focus-mode #toc-panel { display:none; }
 #content-title.dirty { color:#e8a13a; }
 #btn-save.dirty { background:#e8a13a; color:#1a1a2e; font-weight:700; border-color:#e8a13a; }
 #status-dirty { font-weight:700; }
+
+/* ---------- TOC collapsible (v1.3.2) ---------- */
+#app { transition: grid-template-columns .22s ease; }
+body.toc-closed #app, body.toc-empty #app { grid-template-columns: 196px 1fr 0; }
+#toc-panel { min-width: 0; overflow-x: hidden; transition: opacity .18s ease; }
+body.toc-closed #toc-panel, body.toc-empty #toc-panel { opacity: 0; pointer-events: none; border-left: none; }
+#toc-panel .sidebar-header { display: flex; align-items: center; justify-content: space-between; }
+#btn-toc-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px; padding: 2px 6px; }
+#btn-toc-close:hover { color: var(--text); }
+@media (max-width: 900px) {
+  #app { grid-template-columns: 160px 1fr 0; }
+  body.toc-closed #app, body.toc-empty #app { grid-template-columns: 160px 1fr 0; }
+  #toc-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 220px; z-index: 40;
+    box-shadow: -6px 0 24px rgba(0,0,0,.35); transform: translateX(0); transition: transform .22s ease, opacity .18s ease; }
+  body.toc-closed #toc-panel, body.toc-empty #toc-panel { transform: translateX(105%); }
+}

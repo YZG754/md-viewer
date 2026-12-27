@@ -120,6 +120,8 @@ function buildToc(contentEl) {
     });
     tocEl.appendChild(a);
   });
+  window.__tocCount = headings.length;
+  if (typeof updateTocVisibility === "function") updateTocVisibility();
   if (!headings.length) {
     tocEl.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:12px;">${t("noHeadings")}</div>';
     return;

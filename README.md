@@ -51,7 +51,7 @@
 
 ## 安装
 
-到 [Releases](https://github.com/bilibili-YZG/md-viewer/releases) 页下载最新安装包 `MDViewer-Setup-1.3.1.exe`，双击运行。已装旧版可直接覆盖更新（安装路径默认填旧目录、不用先卸载），设置、最近列表与翻译配置保留。
+到 [Releases](https://github.com/bilibili-YZG/md-viewer/releases) 页下载最新安装包 `MDViewer-Setup-1.3.2.exe`，双击运行。已装旧版可直接覆盖更新（安装路径默认填旧目录、不用先卸载），设置、最近列表与翻译配置保留。
 
 - 安装向导可**自定义安装路径**
 - 安装时可勾选（均可取消）：
