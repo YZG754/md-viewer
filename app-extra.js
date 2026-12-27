@@ -86,10 +86,38 @@ document.getElementById("btn-theme").addEventListener("click", () => {
 }, true);
 
 const settingsPanel = document.getElementById("settings-panel");
-document.getElementById("btn-settings").addEventListener("click", () => {
-  settingsPanel.hidden = !settingsPanel.hidden;
-});
-document.getElementById("settings-close").addEventListener("click", () => { settingsPanel.hidden = true; });
+const settingsBackdrop = document.getElementById("settings-backdrop");
+let settingsCloseTimer = null;
+function openSettings() {
+  clearTimeout(settingsCloseTimer);
+  settingsPanel.hidden = false;
+  settingsBackdrop.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    settingsPanel.classList.add("open");
+    settingsBackdrop.classList.add("open");
+  }));
+}
+function closeSettings() {
+  if (settingsPanel.hidden) return;
+  settingsPanel.classList.remove("open");
+  settingsBackdrop.classList.remove("open");
+  clearTimeout(settingsCloseTimer);
+  settingsCloseTimer = setTimeout(() => {
+    if (!settingsPanel.classList.contains("open")) {
+      settingsPanel.hidden = true;
+      settingsBackdrop.hidden = true;
+    }
+  }, 230);
+}
+function toggleSettings() {
+  if (settingsPanel.hidden || !settingsPanel.classList.contains("open")) openSettings();
+  else closeSettings();
+}
+window.__openSettings = openSettings;
+window.__closeSettings = closeSettings;
+document.getElementById("btn-settings").addEventListener("click", toggleSettings);
+document.getElementById("settings-close").addEventListener("click", closeSettings);
+settingsBackdrop.addEventListener("click", closeSettings);
 document.getElementById("settings-reset").addEventListener("click", () => {
   viewSettings = { ...VIEW_DEFAULTS };
   applyViewSettings();
@@ -119,10 +147,15 @@ function showModal(title, bodyHtml, actions) {
       const b = document.createElement("button");
       b.textContent = label;
       if (primary) b.className = "primary";
-      b.addEventListener("click", () => { mask.hidden = true; resolve(value); });
+      b.addEventListener("click", () => {
+        mask.classList.remove("open");
+        setTimeout(() => { if (!mask.classList.contains("open")) mask.hidden = true; }, 190);
+        resolve(value);
+      });
       box.appendChild(b);
     });
     mask.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => mask.classList.add("open")));
   });
 }
 
@@ -139,6 +172,49 @@ function showHelp() {
   showModal(t("shortcuts"), `<table>${rows}</table>`, [{ label: t("gotIt"), value: true, primary: true }]);
 }
 document.getElementById("btn-help").addEventListener("click", showHelp);
+
+
+// ---------- Custom titlebar (v1.3.4): filename sync + window controls ----------
+(function () {
+  const winTitle = document.getElementById("window-title");
+  const contentTitle = document.getElementById("content-title");
+  function syncWindowTitle() {
+    if (!winTitle || !contentTitle) return;
+    winTitle.textContent = contentTitle.textContent || t("appName");
+    winTitle.classList.toggle("dirty", contentTitle.classList.contains("dirty"));
+  }
+  if (contentTitle) {
+    new MutationObserver(syncWindowTitle).observe(contentTitle,
+      { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  }
+  syncWindowTitle();
+  window.__syncWindowTitle = syncWindowTitle;
+
+  const maxBtn = document.getElementById("btn-win-max");
+  function applyWindowState(state) {
+    if (!state) return;
+    document.body.classList.toggle("window-maximized", !!state.maximized);
+    if (maxBtn) {
+      maxBtn.textContent = state.maximized ? "❐" : "▢";
+      const key = state.maximized ? "winRestore" : "winMaximize";
+      maxBtn.title = t(key);
+      maxBtn.setAttribute("aria-label", t(key));
+      maxBtn.setAttribute("data-i18n-title", key);
+    }
+  }
+  if (window.api.onWindowState) window.api.onWindowState(applyWindowState);
+  const control = (action) => {
+    if (window.api.windowControl) window.api.windowControl(action).then(applyWindowState).catch(() => {});
+  };
+  document.getElementById("btn-win-min").addEventListener("click", () => control("minimize"));
+  maxBtn.addEventListener("click", () => control("toggle-maximize"));
+  document.getElementById("btn-win-close").addEventListener("click", () => control("close"));
+  // Double-click on the drag area toggles maximize (buttons/tabs excluded).
+  document.getElementById("titlebar").addEventListener("dblclick", (e) => {
+    if (e.target.closest("button, .tab")) return;
+    control("toggle-maximize");
+  });
+})();
 
 // ---------- Dirty state ----------
 function setDirty(value) {
@@ -928,13 +1004,13 @@ document.addEventListener("keydown", (e) => {
   else if (mod && key === "n" && !e.shiftKey) { e.preventDefault(); newDoc(); }
   else if (mod && key === "e") { e.preventDefault(); setEditing(!editing); }
   else if (mod && key === "h") { e.preventDefault(); showReplace(); }
-  else if (mod && key === ",") { e.preventDefault(); settingsPanel.hidden = !settingsPanel.hidden; }
+  else if (mod && key === ",") { e.preventDefault(); toggleSettings(); }
   else if (mod && key === "b" && editing) { e.preventDefault(); TOOLS.bold(); }
   else if (mod && key === "i" && editing) { e.preventDefault(); TOOLS.italic(); }
   else if (mod && key === "k" && editing) { e.preventDefault(); TOOLS.link(); }
   else if (e.key === "F9") { e.preventDefault(); toggleFocus(); }
   else if (e.key === "?" && !typing) { e.preventDefault(); showHelp(); }
-  else if (e.key === "Escape") { settingsPanel.hidden = true; replaceBar.hidden = true; document.body.classList.remove("focus-mode"); }
+  else if (e.key === "Escape") { closeSettings(); replaceBar.hidden = true; document.body.classList.remove("focus-mode"); }
 });
 
 window.api.onMenuAction((action) => {

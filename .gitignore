@@ -3,3 +3,7 @@ dist/
 release/
 *.exe
 .DS_Store
+# generated offline-translation runtime (see README), shipped in installer only
+vendor/transformers.bundle.js
+vendor/ort-wasm-simd-threaded.mjs
+vendor/ort-wasm-simd-threaded.wasm

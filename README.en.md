@@ -14,6 +14,7 @@ A clean Windows Markdown viewer / editor built with Electron. Minimal chrome, re
 - Open `.md` / `.markdown` / `.txt`: button, Ctrl+O, drag & drop, double-click, Explorer context menu
 - Tabs: multiple files per window (middle-click close, Ctrl+W, Ctrl+Tab, unsaved ● marker), alongside multiple windows (Ctrl+Shift+N)
 - Bilingual UI (Simplified Chinese / English), switchable in Settings, follows system language by default
+- Custom title bar: icon + current file name merged with the tab strip, themed with the UI, drag to move, double-click to maximize/restore
 - Click images to zoom (wheel, drag, Esc)
 - Recent files (missing ones greyed out) + file tree (open folder, expand subfolders)
 - Outline (TOC) with scroll highlight and duplicate-heading dedup
@@ -38,14 +39,18 @@ A clean Windows Markdown viewer / editor built with Electron. Minimal chrome, re
 - Draft auto-backup with recovery prompt; export HTML / PDF
 
 ### Translation (bring your own key)
-- Translate selection (copy / replace) or the whole document (chunked with progress; code blocks, links and image paths are left untouched; side-by-side original/translation; save translation as a new .md)
+- Pick the target language when translating (last choice remembered); whole-document translation shows the translation only, with Show original / Show translation / side-by-side toggle on top, and save-as-.md; selection translation can copy / replace
+- Local translation cache: same file, content, language and provider reuses the cached result with no new request; editing the source re-translates, Re-translate forces a refresh, and Settings can clear the cache (auto-pruned to the newest 50 entries)
+- LLM API defaults to the DeepSeek endpoint and deepseek-chat model (saved config is never overwritten); fetching the model list auto-fills the first model unless your current pick is already in the list
 - Five providers, chosen in Settings: OpenAI-compatible LLM API (base URL / key / model, e.g. DeepSeek, Agnes), DeepL (free/pro endpoint auto-detected), Baidu Translate (AppID + secret), Youdao Translate (app ID + secret, v3 signature), Google Cloud Translation (API key; requires your own Google Cloud API key and may be unreachable from mainland China — errors are shown as returned)
 - Target languages: Chinese, English, Japanese, Korean, French, German, Spanish, Russian
 - Keys are stored only in local `%APPDATA%\md-viewer\settings.json`, never built in and never committed; provider errors (rate limits, quota, bad keys) are shown verbatim
+- Optional offline model: choose "Offline model" as the provider and download the Chinese/English models in Settings (about 246MB, stored in local userData, not in the installer; resumable download with mirror fallback, deletable). Chinese/English translation then runs fully offline with no key. Translating with nothing configured also offers a "Download offline model" button that switches and continues after downloading
+- Offline model credits: OPUS-MT by Helsinki-NLP (CC-BY 4.0), ONNX builds by Xenova (Xenova/opus-mt-zh-en, Xenova/opus-mt-en-zh), local inference via transformers.js (Apache-2.0) + ONNX Runtime Web
 
 ## Install
 
-Download `MDViewer-Setup-1.3.3.exe` from [Releases](https://github.com/bilibili-YZG/md-viewer/releases) and run it. Existing installs can upgrade in place (the old folder is pre-filled, no uninstall needed); settings, recents and translation config are kept.
+Download `MDViewer-Setup-1.3.4.exe` from [Releases](https://github.com/bilibili-YZG/md-viewer/releases) and run it. Existing installs can upgrade in place (the old folder is pre-filled, no uninstall needed); settings, recents and translation config are kept.
 
 - Custom install directory; optional checkboxes for default .md/.markdown app and Explorer context menu
 - Windows 10/11 may still ask you to confirm the default app once in Settings

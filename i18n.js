@@ -44,7 +44,7 @@ const I18N = {
     externalChanged: "文件在外部被修改，你有未保存的编辑。", reloadDiscard: "重新加载（丢弃编辑）", keepMine: "保留我的编辑",
     mermaidFail: "Mermaid 图表渲染失败，请检查语法。", copy: "复制", copied: "已复制",
     copyHeadingLink: "复制标题链接", headingLinkCopied: "已复制标题链接 #{id}",
-    newTab: "新建标签", closeTab: "关闭标签",
+    newTab: "新建标签", closeTab: "关闭标签", winMinimize: "最小化", winMaximize: "最大化", winRestore: "还原", winClose: "关闭",
   },
   en: {
     appName: "MD Viewer", help: "Keyboard shortcuts (?)", settings: "Reading style (Ctrl+,)", theme: "Switch theme",
@@ -90,7 +90,7 @@ const I18N = {
     externalChanged: "The file changed on disk and you have unsaved edits.", reloadDiscard: "Reload (discard edits)", keepMine: "Keep my edits",
     mermaidFail: "Mermaid diagram failed to render — check the syntax.", copy: "Copy", copied: "Copied",
     copyHeadingLink: "Copy heading link", headingLinkCopied: "Copied heading link #{id}",
-    newTab: "New tab", closeTab: "Close tab",
+    newTab: "New tab", closeTab: "Close tab", winMinimize: "Minimize", winMaximize: "Maximize", winRestore: "Restore", winClose: "Close",
   },
 };
 let currentLang = "zh-CN";
@@ -121,8 +121,8 @@ Object.assign(I18N["zh-CN"], {
   trKeyNote: "Key 只保存在本机配置里，不会上传到仓库。",
   trSelTitle: "翻译选中文本", trWhole: "整篇翻译", trSelection: "翻译选中", trNotConfigured: "还没配置翻译服务，先去设置里填接口和 Key。",
   trGoSettings: "去设置", trTranslating: "翻译中… {done}/{total}", trFailed: "翻译失败：{msg}",
-  trCopy: "复制译文", trReplaceSel: "替换选中", trSaveAs: "译文另存为 .md", trBilingual: "原文/译文对照", trShowOriginal: "只看原文",
-  trFetchModels: "获取模型列表", trFetchingModels: "获取中…", trModelsEmpty: "接口返回了空列表，可手填模型名。", trModelsFailed: "获取失败：{msg}", trModelsCount: "已获取 {n} 个模型，点下拉选择。", trDone: "整篇翻译完成", trNoSelection: "先选中一段文字，或选择整篇翻译。", trMenuTitle: "翻译",
+  trCopy: "复制译文", trReplaceSel: "替换选中", trSaveAs: "译文另存为 .md", trBilingual: "原文/译文对照", trShowOriginal: "显示原文", trShowTranslated: "显示译文", trTranslateTo: "翻译为", trRetranslate: "重新翻译", trOffline: "离线小模型（OPUS-MT）", trOfflineDownload: "下载中英互译模型", trOfflineDelete: "删除模型", trOfflineNote: "模型约 246MB，下载到本机后离线翻译中英互译，不需 Key、不联网。", trOfflineNotDownloaded: "未下载离线模型", trOfflineDownloaded: "已下载（{size}MB）", trOfflineDownloading: "下载中… {percent}%", trOfflineDownloadBtn: "下载离线模型", trGoSettingsApi: "去设置填 API", trOfflineUnsupported: "离线小模型只支持中英互译，请选中文或英语，或改用在线翻译服务。", trOfflineLoading: "正在加载离线模型…", trOfflineFailed: "离线模型下载失败：{msg}", trClearCache: "清除翻译缓存", trCacheCleared: "翻译缓存已清除", trFromCache: "已显示缓存译文（未重新请求）", trStartTranslate: "开始翻译", langEn: "英语",
+  trFetchModels: "获取模型列表", trFetchingModels: "获取中…", trModelsEmpty: "接口返回了空列表，可手填模型名。", trModelsFailed: "获取失败：{msg}", trModelsCount: "已获取 {n} 个模型，点下拉选择。", trModelsAutoFilled: "已获取 {n} 个模型，已自动填入 {model}，可下拉改选。", trDone: "整篇翻译完成", trNoSelection: "先选中一段文字，或选择整篇翻译。", trMenuTitle: "翻译",
 });
 Object.assign(I18N.en, {
   translate: "Translate", translateSettings: "Translation service", trProvider: "Provider", trNone: "Not configured",
@@ -135,6 +135,6 @@ Object.assign(I18N.en, {
   trNotConfigured: "No translation service configured yet. Add an endpoint and key in Settings.",
   trGoSettings: "Open settings", trTranslating: "Translating… {done}/{total}", trFailed: "Translation failed: {msg}",
   trCopy: "Copy translation", trReplaceSel: "Replace selection", trSaveAs: "Save translation as .md",
-  trBilingual: "Original / translation", trShowOriginal: "Original only",
-  trFetchModels: "Fetch model list", trFetchingModels: "Fetching…", trModelsEmpty: "The endpoint returned an empty list; type a model name manually.", trModelsFailed: "Fetch failed: {msg}", trModelsCount: "Fetched {n} models; pick one from the list.", trDone: "Document translated", trNoSelection: "Select some text first, or translate the whole document.", trMenuTitle: "Translate",
+  trBilingual: "Original / translation", trShowOriginal: "Show original", trShowTranslated: "Show translation", trTranslateTo: "Translate to", trRetranslate: "Re-translate", trOffline: "Offline model (OPUS-MT)", trOfflineDownload: "Download zh/en models", trOfflineDelete: "Delete models", trOfflineNote: "About 246MB. Once downloaded, translates Chinese/English offline — no key, no network.", trOfflineNotDownloaded: "Offline model not downloaded", trOfflineDownloaded: "Downloaded ({size}MB)", trOfflineDownloading: "Downloading… {percent}%", trOfflineDownloadBtn: "Download offline model", trGoSettingsApi: "Open settings to add an API", trOfflineUnsupported: "The offline model only translates Chinese/English. Pick Chinese or English, or use an online provider.", trOfflineLoading: "Loading offline model…", trOfflineFailed: "Offline model download failed: {msg}", trClearCache: "Clear translation cache", trCacheCleared: "Translation cache cleared", trFromCache: "Showing cached translation (no new request)", trStartTranslate: "Translate", langEn: "English",
+  trFetchModels: "Fetch model list", trFetchingModels: "Fetching…", trModelsEmpty: "The endpoint returned an empty list; type a model name manually.", trModelsFailed: "Fetch failed: {msg}", trModelsCount: "Fetched {n} models; pick one from the list.", trModelsAutoFilled: "Fetched {n} models; auto-filled {model} — pick another from the list if you like.", trDone: "Document translated", trNoSelection: "Select some text first, or translate the whole document.", trMenuTitle: "Translate",
 });

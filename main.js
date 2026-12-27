@@ -1,4 +1,9 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, protocol, net } = require("electron");
+const { pathToFileURL } = require("url");
+// Custom protocol serving downloaded offline models to the renderer (fetch-able).
+protocol.registerSchemesAsPrivileged([
+  { scheme: "mdmodel", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+]);
 const fs = require("fs");
 const fsp = require("fs/promises");
 const path = require("path");
@@ -60,6 +65,8 @@ function createWindow(mdPath) {
     minWidth: 800,
     minHeight: 500,
     title: "MD 查看器",
+    frame: false, // custom in-app titlebar (themed, merged with tabs)
+    thickFrame: true, // keep Windows edge-resize / snap / shadow
     icon: path.join(__dirname, "assets", "icon.png"),
     show: false,
     webPreferences: {
@@ -68,7 +75,8 @@ function createWindow(mdPath) {
       nodeIntegration: false,
       sandbox: true,
     },
-    backgroundColor: settings.theme === "dark" ? "#0f0f1a" : "#f8f9fa",
+    backgroundColor: settings.view && settings.view.preset === "sepia" ? "#f4ecd8"
+      : settings.theme === "dark" ? "#0f0f1a" : "#f8f9fa",
   });
   windows.add(win);
   const wcId = win.webContents.id; // capture now: webContents is destroyed by 'closed'
@@ -90,6 +98,16 @@ function createWindow(mdPath) {
     }
   });
   win.once("ready-to-show", () => { if (!win.isDestroyed()) win.show(); });
+  const sendWindowState = () => {
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+      win.webContents.send("window-state", { maximized: win.isMaximized(), fullScreen: win.isFullScreen() });
+    }
+  };
+  win.on("maximize", sendWindowState);
+  win.on("unmaximize", sendWindowState);
+  win.on("enter-full-screen", sendWindowState);
+  win.on("leave-full-screen", sendWindowState);
+  win.webContents.once("did-finish-load", sendWindowState);
   win.on("closed", () => {
     clearTimeout(boundsTimer);
     windows.delete(win);
@@ -350,6 +368,14 @@ ipcMain.handle("force-close", async (event) => {
   let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
   if (win && !win.isDestroyed()) { win._forceClose = true; win.close(); }
 });
+ipcMain.handle("window-control", async (event, action) => {
+  let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
+  if (!win) return null;
+  if (action === "minimize") win.minimize();
+  else if (action === "toggle-maximize") { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
+  else if (action === "close") win.close(); // dirty-close guard intercepts as usual
+  return { maximized: win.isMaximized(), fullScreen: win.isFullScreen() };
+});
 ipcMain.handle("export-html", async (event, html, defaultName) => {
   let win = BrowserWindow.fromWebContents(event.sender); if (win && win.isDestroyed()) win = null;
   const r = await dialog.showSaveDialog(win, {
@@ -384,6 +410,54 @@ ipcMain.handle("save-image-asset", async (_e, mdPath, fileName, base64) => {
   await fsp.writeFile(target, Buffer.from(base64, "base64"));
   return path.relative(path.dirname(mdPath), target).split(path.sep).join("/");
 });
+
+// ---------- Translation cache (userData; key = path+content hash+target+provider) ----------
+let trCache = null;
+function trCacheFile() { return path.join(app.getPath("userData"), "translate-cache.json"); }
+function loadTrCache() {
+  if (trCache) return trCache;
+  try { trCache = JSON.parse(fs.readFileSync(trCacheFile(), "utf8")); } catch { trCache = { entries: {} }; }
+  if (!trCache.entries) trCache.entries = {};
+  return trCache;
+}
+function saveTrCache() {
+  const cache = loadTrCache();
+  // Auto-prune: keep newest 50 entries and at most ~2M chars of translation.
+  const sorted = Object.entries(cache.entries).sort((a, b) => (b[1].time || 0) - (a[1].time || 0));
+  let chars = 0; const keep = {};
+  for (const [k, v] of sorted.slice(0, 50)) {
+    chars += (v.translated || "").length;
+    if (chars > 2000000 && Object.keys(keep).length) break;
+    keep[k] = v;
+  }
+  cache.entries = keep;
+  try {
+    fs.mkdirSync(path.dirname(trCacheFile()), { recursive: true });
+    const tmp = trCacheFile() + ".tmp";
+    fs.writeFileSync(tmp, JSON.stringify(cache), "utf8");
+    fs.renameSync(tmp, trCacheFile());
+  } catch { /* non-fatal */ }
+}
+function trCacheKey(req) {
+  const hash = crypto.createHash("sha256").update(String(req.text || "")).digest("hex");
+  return [req.path || "", hash, req.target || "", req.provider || ""].join("|");
+}
+ipcMain.handle("translate-cache-get", async (_e, req) => {
+  const entry = loadTrCache().entries[trCacheKey(req || {})];
+  return entry ? { translated: entry.translated, time: entry.time } : null;
+});
+ipcMain.handle("translate-cache-set", async (_e, req) => {
+  if (!req || typeof req.translated !== "string") return false;
+  loadTrCache().entries[trCacheKey(req)] = { translated: req.translated, time: Date.now(), path: req.path || "" };
+  saveTrCache();
+  return true;
+});
+ipcMain.handle("translate-cache-clear", async () => {
+  trCache = { entries: {} };
+  saveTrCache();
+  return true;
+});
+
 function draftFile(filePath) {
   const key = crypto.createHash("sha1").update(filePath || "untitled").digest("hex");
   return path.join(app.getPath("userData"), "drafts", key + ".json");
@@ -398,6 +472,104 @@ ipcMain.handle("draft-load", async (_e, filePath) => {
 });
 ipcMain.handle("draft-clear", async (_e, filePath) => {
   try { await fsp.unlink(draftFile(filePath)); } catch { /* none */ }
+});
+
+
+// ---------- Offline translation models (OPUS-MT quantized ONNX, userData) ----------
+const OFFLINE_MODELS = {
+  "zh-en": { repo: "Xenova/opus-mt-zh-en", files: {
+    "config.json": 1389, "generation_config.json": 293, "tokenizer.json": 6381339,
+    "tokenizer_config.json": 282, "vocab.json": 1747906, "source.spm": 804677,
+    "target.spm": 806530, "special_tokens_map.json": 74,
+    "onnx/encoder_model_quantized.onnx": 52899742,
+    "onnx/decoder_model_merged_quantized.onnx": 60212804 } },
+  "en-zh": { repo: "Xenova/opus-mt-en-zh", files: {
+    "config.json": 1503, "generation_config.json": 293, "tokenizer.json": 6380952,
+    "tokenizer_config.json": 282, "vocab.json": 1747795, "source.spm": 806435,
+    "target.spm": 804600, "special_tokens_map.json": 74,
+    "onnx/encoder_model_quantized.onnx": 52899742,
+    "onnx/decoder_model_merged_quantized.onnx": 60212804 } },
+};
+function modelsRoot() { return path.join(app.getPath("userData"), "models"); }
+function modelDir(dir) { return path.join(modelsRoot(), "Xenova", "opus-mt-" + dir); }
+function offlineModelStatus() {
+  const out = {};
+  for (const [dir, def] of Object.entries(OFFLINE_MODELS)) {
+    let size = 0, complete = true;
+    for (const [file, expected] of Object.entries(def.files)) {
+      try {
+        const st = fs.statSync(path.join(modelDir(dir), file));
+        size += st.size;
+        if (st.size !== expected) complete = false;
+      } catch { complete = false; }
+    }
+    out[dir] = { downloaded: complete, size,
+      total: Object.values(def.files).reduce((a, b) => a + b, 0) };
+  }
+  return out;
+}
+async function downloadModelFile(sender, dir, file, expected, progress) {
+  const dest = path.join(modelDir(dir), file);
+  await fsp.mkdir(path.dirname(dest), { recursive: true });
+  try { if ((await fsp.stat(dest)).size === expected) { progress.done += expected; return; } } catch { /* download */ }
+  const part = dest + ".part";
+  let lastErr = null;
+  for (const host of ["https://huggingface.co", "https://hf-mirror.com"]) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        let offset = 0;
+        try { offset = (await fsp.stat(part)).size; if (offset > expected) { await fsp.rm(part); offset = 0; } } catch { /* fresh */ }
+        const url = `${host}/${OFFLINE_MODELS[dir].repo}/resolve/main/${file}`;
+        const res = await fetch(url, { headers: offset ? { Range: `bytes=${offset}-` } : {} });
+        if (!res.ok && res.status !== 206) throw new Error(`HTTP ${res.status}`);
+        const append = offset > 0 && res.status === 206;
+        if (!append) offset = 0;
+        const ws = fs.createWriteStream(part, { flags: append ? "a" : "w" });
+        let received = offset;
+        for await (const chunk of res.body) {
+          ws.write(chunk);
+          received += chunk.length;
+          if (sender && !sender.isDestroyed()) {
+            sender.send("offline-model-progress", { direction: dir, file,
+              downloaded: progress.done + received, total: progress.total,
+              percent: Math.min(100, Math.round((progress.done + received) / progress.total * 100)) });
+          }
+        }
+        await new Promise((resolve, reject) => { ws.end(resolve); ws.on("error", reject); });
+        const size = (await fsp.stat(part)).size;
+        if (size !== expected) throw new Error(`size mismatch ${file}: ${size} != ${expected}`);
+        await fsp.rename(part, dest);
+        progress.done += expected;
+        return;
+      } catch (err) { lastErr = err; }
+    }
+  }
+  throw new Error(`download failed ${file}: ${lastErr && lastErr.message || lastErr}`);
+}
+let modelDownloading = false;
+ipcMain.handle("offline-model-status", async () => offlineModelStatus());
+ipcMain.handle("offline-model-download", async (event, direction) => {
+  if (modelDownloading) return { ok: false, error: "already downloading" };
+  const dirs = direction === "both" ? Object.keys(OFFLINE_MODELS) : [direction];
+  if (!dirs.every((d) => OFFLINE_MODELS[d])) return { ok: false, error: "bad direction" };
+  modelDownloading = true;
+  try {
+    const total = dirs.reduce((sum, d) =>
+      sum + Object.values(OFFLINE_MODELS[d].files).reduce((a, b) => a + b, 0), 0);
+    const progress = { done: 0, total };
+    for (const dir of dirs) {
+      for (const [file, expected] of Object.entries(OFFLINE_MODELS[dir].files)) {
+        await downloadModelFile(event.sender, dir, file, expected, progress);
+      }
+    }
+    return { ok: true, status: offlineModelStatus() };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err), status: offlineModelStatus() };
+  } finally { modelDownloading = false; }
+});
+ipcMain.handle("offline-model-delete", async () => {
+  await fsp.rm(modelsRoot(), { recursive: true, force: true });
+  return offlineModelStatus();
 });
 
 // ---------- App lifecycle ----------
@@ -415,6 +587,13 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    protocol.handle("mdmodel", (request) => {
+      const url = new URL(request.url);
+      const rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+      const file = path.join(modelsRoot(), rel);
+      if (!file.startsWith(modelsRoot())) return new Response("forbidden", { status: 403 });
+      return net.fetch(pathToFileURL(file).toString());
+    });
     loadSettings();
     Menu.setApplicationMenu(null); // in-app UI only, no native menu bar
     const startFile = mdPathFromArgv(process.argv) ||

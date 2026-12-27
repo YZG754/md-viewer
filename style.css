@@ -683,25 +683,128 @@ body.toc-closed #toc-panel, body.toc-empty #toc-panel { opacity: 0; pointer-even
   body.toc-closed #toc-panel, body.toc-empty #toc-panel { transform: translateX(105%); }
 }
 
-/* ---------- split divider (v1.3.3) ---------- */
-#editor-pane { flex: none; width: calc(var(--split-ratio, .5) * (100% - 7px)); border-right: none; }
-#split-divider { flex: none; width: 7px; cursor: col-resize; position: relative;
-  background: var(--border); touch-action: none; user-select: none; z-index: 5; }
-#split-divider::after { content: ""; position: absolute; top: 50%; left: 50%;
-  width: 3px; height: 44px; transform: translate(-50%, -50%); border-radius: 2px;
-  background: var(--text-muted); opacity: .55; }
+/* ---------- split divider (v1.3.4: merged with editor scrollbar) ---------- */
+/* The editor scrollbar track matches the editor background, and the divider
+   is only a 3px line right against it, so the two no longer read as one
+   wide blank column. A transparent ::before keeps an 11px drag target. */
+:root { --editor-bg:#ffffff; }
+[data-theme="dark"] { --editor-bg:#282c34; }
+[data-theme="sepia"] { --editor-bg:#f4ecd8; }
+.cm-scroller::-webkit-scrollbar-track { background:var(--editor-bg); }
+.cm-scroller::-webkit-scrollbar-thumb { border-color:var(--editor-bg); }
+#content::-webkit-scrollbar-track { background:var(--bg-content); }
+#content::-webkit-scrollbar-thumb { border-color:var(--bg-content); }
+#editor-pane { flex: none; width: calc(var(--split-ratio, .5) * (100% - 3px)); border-right: none; }
+#split-divider { flex: none; width: 3px; cursor: col-resize; position: relative;
+  background: linear-gradient(to right, transparent 0 1px, var(--border) 1px 2px, transparent 2px 3px);
+  touch-action: none; user-select: none; z-index: 5; }
+#split-divider::before { content: ""; position: absolute; top: 0; bottom: 0;
+  left: -4px; right: -4px; cursor: col-resize; }
 #split-divider:hover, #split-divider.dragging { background: var(--accent, #3aa37e); }
-#split-divider:hover::after, #split-divider.dragging::after { background: #fff; opacity: .9; }
 #split-divider[hidden] { display: none; }
 body.split-dragging { cursor: col-resize; user-select: none; }
 body.split-dragging #content, body.split-dragging #editor-pane { pointer-events: none; }
 @media print { #split-divider { display: none !important; } }
 
-/* scroll-sync lock on divider */
+/* scroll-sync lock on divider: big, high-contrast, state readable at a glance */
 #btn-scroll-lock { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
-  width:24px; height:24px; padding:0; border-radius:50%; cursor:pointer; z-index:6;
-  border:1px solid var(--border); background:var(--bg-sidebar); font-size:12px; line-height:1;
-  display:flex; align-items:center; justify-content:center; opacity:.85; }
-#btn-scroll-lock:hover { opacity:1; border-color:var(--accent); }
-#btn-scroll-lock.unlocked { opacity:.55; filter:grayscale(.6); }
-#split-divider:has(#btn-scroll-lock)::after { display:none; }
+  width:30px; height:30px; padding:0; border-radius:50%; cursor:pointer; z-index:6;
+  border:2px solid var(--bg-content); background:var(--accent); font-size:15px; line-height:1;
+  display:flex; align-items:center; justify-content:center; opacity:1;
+  box-shadow:0 2px 9px rgba(0,0,0,.32); transition:transform .12s ease, background .12s ease; }
+#btn-scroll-lock:hover { transform:translate(-50%,-50%) scale(1.1); }
+#btn-scroll-lock:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+#btn-scroll-lock.unlocked { background:var(--bg-sidebar); border:2px dashed var(--text-muted);
+  filter:grayscale(.35); box-shadow:0 1px 5px rgba(0,0,0,.22); }
+
+/* ---------- custom titlebar (v1.3.4, merged with tab strip) ---------- */
+body { display:flex; flex-direction:column; }
+#app { flex:1; min-height:0; height:auto; }
+#titlebar { flex:none; height:38px; display:flex; align-items:stretch; gap:2px;
+  background:var(--bg-sidebar); color:var(--text); border-bottom:1px solid var(--border);
+  -webkit-app-region:drag; user-select:none; position:relative; z-index:50; }
+#titlebar-left { flex:none; display:flex; align-items:center; gap:8px; padding:0 6px 0 12px;
+  min-width:0; max-width:280px; }
+#titlebar-icon { width:20px; height:20px; border-radius:5px; flex:none; pointer-events:none; }
+#window-title { font-size:13px; font-weight:600; color:var(--text-secondary);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#window-title.dirty { color:#e8a13a; }
+#titlebar #tab-bar { flex:1; min-width:0; display:flex; align-items:flex-end; gap:4px;
+  padding:6px 4px 0; background:transparent; }
+#titlebar .tab, #titlebar #btn-new-tab, #titlebar-actions button, #window-controls button {
+  -webkit-app-region:no-drag; }
+#titlebar .tab { height:32px; align-items:center; }
+#btn-new-tab { height:32px; }
+#titlebar-actions { flex:none; display:flex; align-items:center; gap:2px; padding:0 4px; }
+#titlebar-actions button { background:transparent; border:none; color:var(--text-secondary);
+  border-radius:6px; padding:4px 7px; font-size:13px; cursor:pointer; }
+#titlebar-actions button:hover { background:var(--accent-dim); color:var(--text); }
+#window-controls { flex:none; display:flex; align-items:stretch; }
+#window-controls button { width:46px; border:none; background:transparent; color:var(--text-secondary);
+  font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+#window-controls button:hover { background:var(--accent-dim); color:var(--text); }
+#window-controls #btn-win-close:hover { background:#e81123; color:#fff; }
+#window-controls button:active { filter:brightness(.92); }
+/* filename now lives in the titlebar; content header keeps path + actions */
+#content-title { display:none; }
+#content-path { margin-left:0; }
+.sidebar-actions { padding-top:10px; }
+#settings-panel { top:46px; }
+body.focus-mode #tab-bar { display:none; }
+@media print { #titlebar { display:none !important; } }
+
+/* ---------- settings left drawer + unified panel motion (v1.3.4) ---------- */
+#settings-backdrop { position:fixed; left:0; right:0; top:38px; bottom:0; z-index:55;
+  background:rgba(0,0,0,.32); opacity:0; transition:opacity .22s ease; }
+#settings-backdrop[hidden] { display:none; }
+#settings-backdrop.open { opacity:1; }
+#settings-panel { top:38px; left:0; right:auto; bottom:0; width:min(300px,86vw);
+  max-height:none; border:none; border-right:1px solid var(--border); border-radius:0;
+  box-shadow:8px 0 30px rgba(0,0,0,.28); z-index:60; overflow-y:auto;
+  transform:translateX(-105%); opacity:.4;
+  transition:transform .22s cubic-bezier(.22,.8,.3,1), opacity .22s ease; }
+#settings-panel.open { transform:translateX(0); opacity:1; }
+/* modal / translation dialogs: fade + gentle scale */
+#modal-mask { opacity:0; transition:opacity .19s ease; }
+#modal-mask.open { opacity:1; }
+#modal-box { transform:translateY(8px) scale(.985); opacity:.6;
+  transition:transform .19s cubic-bezier(.22,.8,.3,1), opacity .19s ease; }
+#modal-mask.open #modal-box { transform:none; opacity:1; }
+/* image viewer + focus entry share the same easing language */
+@keyframes panel-fade-in { from { opacity:0; } to { opacity:1; } }
+@keyframes panel-zoom-in { from { opacity:.4; transform:scale(.985); } to { opacity:1; transform:scale(1); } }
+#img-viewer:not([hidden]) { animation:panel-fade-in .19s ease; }
+#img-viewer:not([hidden]) #img-viewer-img { animation:panel-zoom-in .19s cubic-bezier(.22,.8,.3,1); }
+body.focus-mode #content { animation:panel-fade-in .2s ease; }
+#toc-panel { transition:opacity .2s ease, transform .22s cubic-bezier(.22,.8,.3,1); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important;
+    transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
+
+/* fetch-model-list row: themed button + dropdown (v1.3.4) */
+.tr-models-row { gap:8px; margin:8px 0 4px; }
+#tr-fetch-models { flex:none; padding:6px 12px; border-radius:7px; cursor:pointer;
+  border:1px solid var(--accent); background:var(--accent-dim); color:var(--text);
+  font-size:12.5px; font-weight:600; transition:background .15s ease, opacity .15s ease; }
+#tr-fetch-models:hover:not(:disabled) { background:var(--accent); color:#fff; }
+#tr-fetch-models:disabled { opacity:.65; cursor:wait; }
+#tr-fetch-models.loading::before { content:""; display:inline-block; width:11px; height:11px;
+  margin-right:7px; vertical-align:-1px; border-radius:50%;
+  border:2px solid currentColor; border-top-color:transparent;
+  animation:tr-spin .7s linear infinite; }
+@keyframes tr-spin { to { transform:rotate(360deg); } }
+#tr-model-list { flex:1; min-width:0; padding:6px 8px; border-radius:7px;
+  border:1px solid var(--border); background:var(--bg-content); color:var(--text); font-size:12.5px; }
+#tr-models-status { line-height:1.5; }
+.tr-pick-lang { display:flex; align-items:center; gap:12px; font-size:14px; color:var(--text); }
+.tr-pick-lang select { flex:1; padding:7px 10px; border-radius:7px; border:1px solid var(--border);
+  background:var(--bg-content); color:var(--text); font-size:14px; }
+#tr-clear-cache { padding:6px 12px; border-radius:7px; cursor:pointer; font-size:12.5px;
+  border:1px solid var(--border); background:var(--bg-content); color:var(--text-secondary); }
+#tr-clear-cache:hover { background:var(--accent-dim); color:var(--text); }
+#offline-progress-wrap { height:8px; border-radius:4px; background:var(--border); overflow:hidden; margin:6px 0; }
+#offline-progress-bar { height:100%; width:0; background:var(--accent); transition:width .2s ease; }
+#btn-offline-download, #btn-offline-delete { padding:6px 12px; border-radius:7px; cursor:pointer; font-size:12.5px;
+  border:1px solid var(--accent); background:var(--accent-dim); color:var(--text); font-weight:600; }
+#btn-offline-delete { border-color:var(--border); background:var(--bg-content); color:var(--text-secondary); font-weight:400; }
