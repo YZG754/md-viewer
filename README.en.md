@@ -29,7 +29,7 @@ A clean Windows Markdown viewer / editor built with Electron. Minimal chrome, re
 - Relative images; external links open in the system browser; DOMPurify sanitization
 
 ### Editing
-- Ctrl+E split editing with CodeMirror 6: Markdown syntax highlighting, bracket matching, live preview with scroll sync
+- Ctrl+E split editing with CodeMirror 6: Markdown syntax highlighting, bracket matching, live preview with scroll sync (drag the divider to resize panes, double-click to reset; the lock on the divider unlocks independent scrolling)
 - Line numbers, active-line highlight, status bar (line/col, lines, chars)
 - Tab indent, auto-pairing brackets/quotes, undo/redo
 - Toolbar: bold, italic, strikethrough, H1–H3, quote, code block, link, image, table, task list, rule
@@ -45,7 +45,7 @@ A clean Windows Markdown viewer / editor built with Electron. Minimal chrome, re
 
 ## Install
 
-Download `MDViewer-Setup-1.3.2.exe` from [Releases](https://github.com/bilibili-YZG/md-viewer/releases) and run it. Existing installs can upgrade in place (the old folder is pre-filled, no uninstall needed); settings, recents and translation config are kept.
+Download `MDViewer-Setup-1.3.3.exe` from [Releases](https://github.com/bilibili-YZG/md-viewer/releases) and run it. Existing installs can upgrade in place (the old folder is pre-filled, no uninstall needed); settings, recents and translation config are kept.
 
 - Custom install directory; optional checkboxes for default .md/.markdown app and Explorer context menu
 - Windows 10/11 may still ask you to confirm the default app once in Settings

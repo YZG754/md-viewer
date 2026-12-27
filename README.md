@@ -33,7 +33,7 @@
 - HTML 清洗（DOMPurify），打开陌生 md 不怕脚本注入
 
 ### 编辑
-- Ctrl+E 进入分屏编辑：CodeMirror 6 内核，Markdown 语法高亮、括号匹配，右侧实时预览、滚动同步
+- Ctrl+E 进入分屏编辑：CodeMirror 6 内核，Markdown 语法高亮、括号匹配，右侧实时预览、滚动同步（分隔条可拖动调整两边宽度、双击恢复一半；分隔条上的锁可解锁为两边独立滚动）
 - 行号、当前行高亮、等宽字体、状态栏（行列 / 行数 / 字数）
 - Tab 缩进 / Shift+Tab 反缩进；括号引号自动补全；撤销重做正常
 - 工具栏：加粗、斜体、删除线、H1–H3、引用、代码块、链接、图片、表格、任务列表、分割线
@@ -51,7 +51,7 @@
 
 ## 安装
 
-到 [Releases](https://github.com/bilibili-YZG/md-viewer/releases) 页下载最新安装包 `MDViewer-Setup-1.3.2.exe`，双击运行。已装旧版可直接覆盖更新（安装路径默认填旧目录、不用先卸载），设置、最近列表与翻译配置保留。
+到 [Releases](https://github.com/bilibili-YZG/md-viewer/releases) 页下载最新安装包 `MDViewer-Setup-1.3.3.exe`，双击运行。已装旧版可直接覆盖更新（安装路径默认填旧目录、不用先卸载），设置、最近列表与翻译配置保留。
 
 - 安装向导可**自定义安装路径**
 - 安装时可勾选（均可取消）：

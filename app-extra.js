@@ -48,7 +48,7 @@ const FONT_STACKS = {
   kaiti: '"KaiTi","STKaiti",serif',
   mono: 'Consolas,"JetBrains Mono","Microsoft YaHei",monospace',
 };
-const VIEW_DEFAULTS = { preset: "dark", font: "system", fontSize: 16, lineHeight: 1.8, width: 820, tocOpen: true };
+const VIEW_DEFAULTS = { preset: "dark", font: "system", fontSize: 16, lineHeight: 1.8, width: 820, tocOpen: true, splitRatio: 0.5, scrollSync: true };
 let viewSettings = { ...VIEW_DEFAULTS };
 
 function applyViewSettings(persist = true) {
@@ -58,6 +58,9 @@ function applyViewSettings(persist = true) {
   root.style.setProperty("--reader-line-height", viewSettings.lineHeight);
   root.style.setProperty("--reader-width", viewSettings.width + "px");
   root.style.setProperty("--reader-font", FONT_STACKS[viewSettings.font] || FONT_STACKS.system);
+  if (!(viewSettings.splitRatio >= 0.15 && viewSettings.splitRatio <= 0.85)) viewSettings.splitRatio = 0.5;
+  root.style.setProperty("--split-ratio", viewSettings.splitRatio);
+  if (typeof updateScrollLockBtn === "function") updateScrollLockBtn();
   document.getElementById("btn-theme").textContent = viewSettings.preset === "dark" ? "☀️" : "🌙";
   if (_cm) _cm.setTheme(viewSettings.preset);
   document.getElementById("set-preset").value = viewSettings.preset;
@@ -227,16 +230,24 @@ async function markMissingRecent() {
 }
 
 // Scroll position memory + editor/preview scroll sync.
-// Anchor-mapped: headings pair source lines with preview offsets, linear
-// interpolation between anchors; rAF-throttled, echo-suppressed by value.
+// Anchor-mapped (headings pair source lines with preview offsets, linear
+// interpolation between anchors). Anti-flicker design (v1.3.3):
+//  - One leader side at a time. Real user input (wheel / pointer / touch /
+//    keys) claims leadership; the other side's scroll events are treated as
+//    echoes and never drive back, so the two panes cannot ping-pong.
+//  - Programmatic sets are tagged with target value + timestamp; echoes are
+//    recognised by value tolerance OR by arriving inside the time window.
+//  - Updates are coalesced into one rAF that always reads the leader's
+//    latest position; anchors are cached and only rebuilt after content /
+//    layout changes, never mid-scroll (scrollHeight wobble used to jump).
 let scrollSaveTimer = null;
-let _syncRaf = 0, _syncSource = null, _expectContent = -1, _expectEditor = -1;
-let _anchors = null, _anchorsKey = "";
+let _syncRaf = 0, _leader = null, _leaderUntil = 0;
+const _prog = { content: { v: -1, t: 0 }, editor: { v: -1, t: 0 } };
+let _anchors = null;
 function buildScrollAnchors() {
+  if (_anchors) return _anchors;
   const c = document.getElementById("content");
   const src = editorEl.value || "";
-  const key = src.length + ":" + c.scrollHeight + ":" + editorEl.scrollHeight;
-  if (_anchors && key === _anchorsKey) return _anchors;
   const lines = src.split("\n");
   const headLines = [];
   let inFence = false;
@@ -254,7 +265,13 @@ function buildScrollAnchors() {
   pts.push({ e: Math.max(0, editorEl.scrollHeight - editorEl.clientHeight),
              p: Math.max(0, c.scrollHeight - c.clientHeight) });
   pts.sort((x, y) => x.e - y.e);
-  _anchors = pts; _anchorsKey = key;
+  // Enforce monotonicity in both axes: a non-monotonic anchor (late image /
+  // mermaid layout) would map forward scroll to a backward jump = flicker.
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i].e < pts[i - 1].e) pts[i].e = pts[i - 1].e;
+    if (pts[i].p < pts[i - 1].p) pts[i].p = pts[i - 1].p;
+  }
+  _anchors = pts;
   return pts;
 }
 function mapScroll(pts, v, from, to) {
@@ -262,36 +279,69 @@ function mapScroll(pts, v, from, to) {
   for (let i = 1; i < pts.length; i++) {
     if (v <= pts[i][from]) {
       const a = pts[i - 1], b = pts[i];
-      const span = Math.max(1, b[from] - a[from]);
+      const span = b[from] - a[from];
+      if (span <= 0) return b[to];
       return a[to] + (b[to] - a[to]) * ((v - a[from]) / span);
     }
   }
   return pts[pts.length - 1][to];
 }
+function claimLeader(side) {
+  _leader = side;
+  _leaderUntil = performance.now() + 250;
+}
+function isEcho(side, value) {
+  const now = performance.now();
+  // While the other side leads (user is actively scrolling it), every
+  // scroll event here is our own echo — never drive back.
+  if (_leader && _leader !== side && now < _leaderUntil) return true;
+  const p = _prog[side];
+  if (Math.abs(value - p.v) <= 3) return true;
+  if (now - p.t < 150) return true; // clamped/rounded landing, still ours
+  return false;
+}
 function syncScrollFrom(source) {
-  if (!editing) return;
-  _syncSource = source;
-  if (_syncRaf) return;
+  if (!editing || viewSettings.scrollSync === false) return;
+  claimLeader(source);
+  if (_syncRaf) return; // coalesce: rAF reads the leader's latest position
   _syncRaf = requestAnimationFrame(() => {
     _syncRaf = 0;
+    if (!editing || !_leader) return;
     const c = document.getElementById("content");
     const pts = buildScrollAnchors();
-    if (_syncSource === "editor") {
+    if (_leader === "editor") {
       const target = mapScroll(pts, editorEl.scrollTop, "e", "p");
-      if (Math.abs(c.scrollTop - target) > 1) { _expectContent = target; c.scrollTop = target; }
+      if (Math.abs(c.scrollTop - target) > 2) {
+        _prog.content = { v: target, t: performance.now() };
+        c.scrollTop = target;
+      }
     } else {
       const target = mapScroll(pts, c.scrollTop, "p", "e");
-      if (Math.abs(editorEl.scrollTop - target) > 1) { _expectEditor = target; editorEl.scrollTop = target; }
+      if (Math.abs(editorEl.scrollTop - target) > 2) {
+        _prog.editor = { v: target, t: performance.now() };
+        editorEl.scrollTop = target;
+      }
     }
+    _leaderUntil = performance.now() + 250;
   });
 }
+// Real user input claims leadership immediately, even mid-echo-window:
+// grabbing the other scrollbar / wheeling over it must win instantly.
+for (const [id, side] of [["content", "content"], ["editor-pane", "editor"]]) {
+  const el = document.getElementById(id);
+  for (const ev of ["wheel", "pointerdown", "touchstart"]) {
+    el.addEventListener(ev, () => { if (editing) claimLeader(side); }, { passive: true, capture: true });
+  }
+}
+window.addEventListener("resize", () => { _anchors = null; });
 document.getElementById("content").addEventListener("scroll", (e) => {
   if (!currentPath) return;
   clearTimeout(scrollSaveTimer);
   const top = e.target.scrollTop;
   scrollSaveTimer = setTimeout(() => window.api.setScroll(currentPath, top).catch(() => {}), 500);
+  _lastScrollAt = performance.now();
   if (!editing) return;
-  if (Math.abs(top - _expectContent) <= 2) { _expectContent = -1; return; } // echo of our own sync
+  if (isEcho("content", top)) return;
   syncScrollFrom("content");
 });
 
@@ -299,6 +349,8 @@ document.getElementById("content").addEventListener("scroll", (e) => {
 function setEditing(on) {
   editing = on;
   editorPane.hidden = !on;
+  document.getElementById("split-divider").hidden = !on;
+  _anchors = null;
   editToolbar.hidden = !on;
   statusBar.hidden = !on;
   document.getElementById("btn-edit").innerHTML = `<span data-i18n="${on ? "preview" : "edit"}">${t(on ? "preview" : "edit")}</span>`;
@@ -306,6 +358,84 @@ function setEditing(on) {
   if (on) { updateEditorChrome(); editorEl.focus(); }
 }
 document.getElementById("btn-edit").addEventListener("click", () => setEditing(!editing));
+
+// ---------- Split divider: drag to resize editor/preview (v1.3.3) ----------
+(function () {
+  const divider = document.getElementById("split-divider");
+  const work = document.getElementById("work-area");
+  let drag = null, raf = 0, pendingRatio = null;
+  function clampRatio(r) {
+    const w = work.clientWidth - divider.offsetWidth;
+    if (w <= 0) return 0.5;
+    const minE = Math.min(240, w * 0.35), minP = Math.min(280, w * 0.35);
+    return Math.min(1 - minP / w, Math.max(minE / w, r));
+  }
+  function applyRatio(r, persist) {
+    viewSettings.splitRatio = clampRatio(r);
+    document.documentElement.style.setProperty("--split-ratio", viewSettings.splitRatio);
+    if (persist) window.api.setViewSettings(viewSettings).catch(() => {});
+  }
+  divider.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, ratio: viewSettings.splitRatio || 0.5, w: work.clientWidth - divider.offsetWidth };
+    divider.setPointerCapture(e.pointerId);
+    divider.classList.add("dragging");
+    document.body.classList.add("split-dragging");
+    e.preventDefault();
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    pendingRatio = drag.ratio + (e.clientX - drag.x) / Math.max(1, drag.w);
+    if (raf) return; // rAF-coalesce: one layout per frame, no flicker
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (pendingRatio != null) applyRatio(pendingRatio, false);
+    });
+  });
+  function endDrag() {
+    if (!drag) return;
+    drag = null;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (pendingRatio != null) { applyRatio(pendingRatio, false); pendingRatio = null; }
+    divider.classList.remove("dragging");
+    document.body.classList.remove("split-dragging");
+    _anchors = null; // pane widths changed: heading offsets moved
+    window.api.setViewSettings(viewSettings).catch(() => {});
+  }
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  divider.addEventListener("dblclick", () => { applyRatio(0.5, true); _anchors = null; });
+  window.__applySplitRatio = applyRatio; // test hook
+
+})();
+
+// ---------- Scroll-sync lock: locked = panes scroll together (default),
+// unlocked = each pane scrolls independently. Persisted in view settings. ----------
+function updateScrollLockBtn() {
+  const btn = document.getElementById("btn-scroll-lock");
+  if (!btn) return;
+  const locked = viewSettings.scrollSync !== false;
+  btn.textContent = locked ? "🔒" : "🔓";
+  btn.classList.toggle("unlocked", !locked);
+  btn.title = t(locked ? "syncLockOn" : "syncLockOff");
+  btn.setAttribute("data-i18n-title", locked ? "syncLockOn" : "syncLockOff");
+}
+(function () {
+  const btn = document.getElementById("btn-scroll-lock");
+  // Clicking the lock must not start a divider drag.
+  btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+  btn.addEventListener("dblclick", (e) => e.stopPropagation());
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    viewSettings.scrollSync = viewSettings.scrollSync === false ? true : false;
+    updateScrollLockBtn();
+    window.api.setViewSettings(viewSettings).catch(() => {});
+    if (viewSettings.scrollSync) syncScrollFrom("editor"); // re-lock: snap preview to editor
+  });
+  updateScrollLockBtn();
+})();
+
+
 document.getElementById("btn-save").addEventListener("click", () => saveCurrent());
 
 function updateEditorChrome() {
@@ -321,14 +451,21 @@ function updateEditorChrome() {
 }
 function syncGutter() { updateEditorChrome(); }
 
+let _lastScrollAt = 0;
 function schedulePreview() {
   clearTimeout(previewTimer);
   const delay = editorEl.value.length > 50000 ? 450 : 250; // large files: debounce harder
   previewTimer = setTimeout(() => {
+    // Never re-render mid-scroll/drag: replacing preview DOM under a moving
+    // scrollbar is a flicker source. Wait until scrolling settles.
+    if (performance.now() - _lastScrollAt < 300) { schedulePreview(); return; }
     const c = document.getElementById("content");
     const ratio = c.scrollTop / Math.max(1, c.scrollHeight - c.clientHeight);
     renderMarkdown(editorEl.value, currentPath).then(() => {
-      c.scrollTop = ratio * (c.scrollHeight - c.clientHeight);
+      _anchors = null;
+      const target = ratio * (c.scrollHeight - c.clientHeight);
+      _prog.content = { v: target, t: performance.now() };
+      c.scrollTop = target;
     });
   }, delay);
 }
@@ -344,9 +481,10 @@ editorEl.addEventListener("input", () => {
   }, 3000);
 });
 editorEl.addEventListener("scroll", () => {
+  _lastScrollAt = performance.now();
   syncGutter();
   if (!editing) return;
-  if (Math.abs(editorEl.scrollTop - _expectEditor) <= 2) { _expectEditor = -1; return; }
+  if (isEcho("editor", editorEl.scrollTop)) return;
   syncScrollFrom("editor");
 });
 
